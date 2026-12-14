@@ -293,6 +293,94 @@ class AutomationTests(unittest.TestCase):
         with patch("app.api.trends.trending", return_value={"trends": [{"title": "Top English trend", "language": "en", "source": "live"}]}):
             self.assertEqual(service.select_trend(self.db, 1, config)["title"], "Top English trend")
 
+    def test_google_sheets_fallback_selects_unused_topic(self):
+        topics = [
+            {
+                "topic_id": "TEST-001",
+                "niche": "Finance",
+                "language": "en",
+                "topic": "Smart Budgeting for Beginners",
+                "platform": "instagram",
+                "content_type": "Carousel",
+                "status": "active",
+            }
+        ]
+
+        with patch.dict(os.environ, {
+            "GOOGLE_SHEETS_FALLBACK_ENABLED": "true"
+        }), patch(
+            "app.api.trends.trending",
+            return_value={"trends": []}
+        ), patch(
+            "app.services.google_sheets_service.read_fallback_topics",
+            return_value=topics
+        ):
+            selected = service.select_trend(
+                self.db, 1, self.config()
+            )
+
+        self.assertEqual(selected["topic_id"], "TEST-001")
+        self.assertEqual(selected["source"], "google_sheets_fallback")
+        self.assertEqual(
+            selected["title"], "Smart Budgeting for Beginners"
+        )
+
+    def test_google_sheets_fallback_skips_previously_used_topic(self):
+        self.db.add(
+            models.Content(
+                user_id=1,
+                project_id=1,
+                title="Smart Budgeting for Beginners",
+                script="Previous script",
+                platform="Instagram",
+                content_type="Carousel",
+                generation_config={
+                    "topic": "Smart Budgeting for Beginners",
+                    "trend": {
+                        "topic_id": "TEST-001"
+                    },
+                },
+            )
+        )
+        self.db.commit()
+
+        topics = [
+            {
+                "topic_id": "TEST-001",
+                "niche": "Finance",
+                "language": "en",
+                "topic": "Smart Budgeting for Beginners",
+                "platform": "instagram",
+                "content_type": "Carousel",
+                "status": "active",
+            },
+            {
+                "topic_id": "TEST-002",
+                "niche": "Finance",
+                "language": "en",
+                "topic": "Emergency Fund Planning",
+                "platform": "instagram",
+                "content_type": "Carousel",
+                "status": "active",
+            },
+        ]
+
+        with patch.dict(os.environ, {
+            "GOOGLE_SHEETS_FALLBACK_ENABLED": "true"
+        }), patch(
+            "app.api.trends.trending",
+            return_value={"trends": []}
+        ), patch(
+            "app.services.google_sheets_service.read_fallback_topics",
+            return_value=topics
+        ):
+            selected = service.select_trend(
+                self.db, 1, self.config()
+            )
+
+        self.assertEqual(selected["topic_id"], "TEST-002")
+
+
     def audio_content(self):
         content = models.Content(user_id=1, project_id=1, title="Audio test", script="Narration", language="Hindi", platform="Instagram", content_type="Reel", generation_config={"topic": "Saved topic"})
         self.db.add(content)

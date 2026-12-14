@@ -8,6 +8,7 @@ from difflib import SequenceMatcher
 from uuid import NAMESPACE_URL, uuid5
 from zoneinfo import ZoneInfo
 
+from dotenv import load_dotenv
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
@@ -20,6 +21,7 @@ from app.schemas.ai import GenerateRequest
 from app.schemas.automation import AutomationConfig
 from app.services.publishing_accounts import now
 
+load_dotenv()
 logger = logging.getLogger(__name__)
 
 
@@ -31,26 +33,145 @@ def select_trend(db, user_id, config):
     from app.api.trends import trending
     from app.services.trend_service import TrendService
 
-    result = trending(niche=config.niche, project_id=config.project_id, platform=config.platform,
-                      content_type=config.content_type, db=db, user_id=user_id)
+    result = trending(
+        niche=config.niche,
+        project_id=config.project_id,
+        platform=config.platform,
+        content_type=config.content_type,
+        db=db,
+        user_id=user_id,
+    )
+
     used = set()
-    history = db.query(Content.title, Content.generation_config).filter_by(
-        user_id=user_id, project_id=config.project_id).yield_per(100)
+    used_topic_ids = set()
+
+    # Read previously generated content to prevent duplicate topics.
+    history = db.query(
+        Content.title, Content.generation_config
+    ).filter_by(
+        user_id=user_id,
+        project_id=config.project_id,
+    ).yield_per(100)
+
     for title, saved in history:
         saved = saved or {}
         prior_trend = saved.get("trend") or {}
-        used.update(TrendService._title_key(value) for value in
-                    (title, saved.get("topic"), prior_trend.get("title"), prior_trend.get("source_title")) if value)
-    language = "hi" if config.language.casefold() in {"hi", "hindi", "हिंदी", "हिन्दी"} else "en"
-    # The existing ranker orders best first within each language. English
-    # sources also support generation in languages other than Hindi/English.
+
+        used.update(
+            TrendService._title_key(value)
+            for value in (
+                title,
+                saved.get("topic"),
+                prior_trend.get("title"),
+                prior_trend.get("source_title"),
+            )
+            if value
+        )
+
+        topic_id = prior_trend.get("topic_id")
+        if topic_id:
+            used_topic_ids.add(str(topic_id).strip().casefold())
+
+    # Keep the existing Hindi/English selection behavior.
+    language = (
+        "hi"
+        if str(config.language or "").strip().casefold()
+        in {"hi", "hindi", "हिंदी", "हिन्दी"}
+        else "en"
+    )
+
+    # STEP 1: Prefer unused live trends.
     for topic in result.get("trends", []):
-        if topic.get("source") != "live" or topic.get("language") != language or not topic.get("title"):
+        if (
+            topic.get("source") != "live"
+            or topic.get("language") != language
+            or not topic.get("title")
+        ):
             continue
-        keys = {TrendService._title_key(value) for value in (topic["title"], topic.get("source_title")) if value}
+
+        keys = {
+            TrendService._title_key(value)
+            for value in (topic["title"], topic.get("source_title"))
+            if value
+        }
+
         if keys and not keys.intersection(used):
             return topic
-    raise NoUnusedTrend("No unused live trend is available for this niche and project. This run was skipped; the next scheduled run will check again.")
+
+    # STEP 2: Use Google Sheets only when live trends are unavailable.
+    if os.getenv(
+        "GOOGLE_SHEETS_FALLBACK_ENABLED", "false"
+    ).strip().lower() == "true":
+
+        from app.services.google_sheets_service import read_fallback_topics
+
+        rows = read_fallback_topics()
+
+        def normalize_language(value):
+            value = str(value or "").strip().casefold()
+
+            if value in {"hi", "hindi", "हिंदी", "हिन्दी"}:
+                return "hi"
+
+            if value in {"en", "english"}:
+                return "en"
+
+            return value
+
+        niche = str(config.niche or "").strip().casefold()
+        platform = str(config.platform or "").strip().casefold()
+        content_type = str(config.content_type or "").strip().casefold()
+
+        for row in rows:
+            topic_id = str(row.get("topic_id") or "").strip()
+            title = str(row.get("topic") or "").strip()
+
+            if not topic_id or not title:
+                continue
+
+            # Prevent reuse of an already generated Sheet topic.
+            if topic_id.casefold() in used_topic_ids:
+                continue
+
+            # Match niche.
+            if str(row.get("niche") or "").strip().casefold() != niche:
+                continue
+
+            # Match language.
+            if normalize_language(row.get("language")) != language:
+                continue
+
+            # Match platform or allow all.
+            if str(row.get("platform") or "").strip().casefold() not in {
+                platform, "all"
+            }:
+                continue
+
+            # Match content type or allow all.
+            if str(row.get("content_type") or "").strip().casefold() not in {
+                content_type, "all"
+            }:
+                continue
+
+            # Prevent duplicate topic titles.
+            if TrendService._title_key(title) in used:
+                continue
+
+            return {
+                "title": title,
+                "source": "google_sheets_fallback",
+                "language": language,
+                "topic_id": topic_id,
+                "niche": row.get("niche", ""),
+                "niche_description": row.get("niche_description", ""),
+                "platform": row.get("platform", ""),
+                "content_type": row.get("content_type", ""),
+            }
+
+    # STEP 3: Neither source has an eligible unused topic.
+    raise NoUnusedTrend(
+        "No unused live trend or eligible Google Sheets topic is available. "
+        "This run was skipped; the next scheduled run will check again.")
 
 
 def utc(value):
