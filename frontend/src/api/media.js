@@ -30,6 +30,11 @@ export const deleteMedia = async (mediaId) => {
     return response.data;
 };
 
+export const deletePublishedVisualFiles = async (projectId) => {
+    const response = await api.post("/media/published-visual-files/delete", { project_id: projectId });
+    return response.data;
+};
+
 export const downloadMedia = async (mediaIds) => {
     let response;
     try {

@@ -29,13 +29,19 @@ def trending(niche: Optional[str] = None, limit: int = 10, project_id: Optional[
         brand = project.brand
     normalize = lambda value: re.sub(r"[^a-z0-9]", "", str(value or "").lower())
     boundary = ""
-    for identity in (getattr(brand, "name", None), niche, getattr(brand, "niche", None)):
+    for identity in (niche, getattr(brand, "name", None), getattr(brand, "niche", None)):
         boundary = next((scope for name, scope in VISUAL_NICHE_BOUNDARIES.items() if normalize(name) == normalize(identity)), "")
         if boundary:
             break
 
+    try:
+        credentials = credentials_for(db, user_id)
+    except HTTPException as exc:
+        if not isinstance(exc.detail, dict) or exc.detail.get("code") != "user_ai_configuration_required":
+            raise
+        credentials = {}
     return TrendService.get_trending(niche=niche, limit=limit, user_id=user_id,
-                                    credentials=credentials_for(db, user_id), boundary=boundary,
+                                    credentials=credentials, boundary=boundary,
                                     brand=f"{getattr(brand, 'name', '')}: {getattr(brand, 'description', '')}"
                                           + (f"\nProject: {project.title}; Topic: {project.topic}; Niche: {project.niche or ''}" if project else ""),
                                     platform=platform, content_type=content_type)

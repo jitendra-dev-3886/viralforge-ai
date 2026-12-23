@@ -1,6 +1,14 @@
-from app.core.visual_download import VisualSizeLimitError, VisualResolutionError
+from app.core.visual_download import VisualSizeLimitError
 import os
 import re
+import json
+import shutil
+import subprocess
+from io import BytesIO
+from urllib.parse import quote
+
+import requests
+from PIL import Image as PILImage, ImageOps
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -12,47 +20,147 @@ from app.core.pexels_client import PexelsClient
 from app.core.pixabay_client import PixabayClient
 from app.core.coverr_client import CoverrClient
 from app.core.openverse_client import OpenverseClient
-from app.config.prompt_config import VISUAL_NICHE_BOUNDARIES
+from app.core.media_selection import best_for_query, dimension_score
+from app.services.media_service import _storage_path
+from app.services.cloudflare_image_service import CloudflareImageService
+from types import SimpleNamespace
 
 
 class DownloaderService:
 
     @staticmethod
+    def _generate_pollinations(keyword, save_path, orientation):
+        """Last image fallback, validated and normalized for scene rendering."""
+        dimensions = {
+            "portrait": (1080, 1920),
+            "landscape": (1920, 1080),
+            "square": (1080, 1080),
+        }
+        width, height = dimensions.get(orientation, dimensions["square"])
+        prompt = (
+            "High quality, scene-specific visual, clear subject and action: "
+            f"{keyword}. Photorealistic editorial composition, natural detail, "
+            "no text, no logo, no watermark."
+        )
+        url = f"https://image.pollinations.ai/prompt/{quote(prompt, safe='')}"
+        response = requests.get(
+            url, params={"width": width, "height": height, "nologo": "true"},
+            timeout=(10, 60),
+        )
+        response.raise_for_status()
+        if not response.headers.get("Content-Type", "").lower().startswith("image/"):
+            raise ValueError("Pollinations did not return an image.")
+        if not response.content or len(response.content) > 25 * 1024 * 1024:
+            raise ValueError("Pollinations returned an empty or oversized image.")
+
+        folder = os.path.dirname(os.path.abspath(save_path))
+        os.makedirs(folder, exist_ok=True)
+        partial_path = save_path + ".part"
+        try:
+            with PILImage.open(BytesIO(response.content)) as source:
+                image = ImageOps.exif_transpose(source).convert("RGB")
+                image = ImageOps.fit(image, (width, height), method=PILImage.Resampling.LANCZOS)
+                image.save(partial_path, format="JPEG", quality=92, optimize=True)
+            os.replace(partial_path, save_path)
+        finally:
+            if os.path.exists(partial_path):
+                os.remove(partial_path)
+        return {
+            "provider": "Pollinations AI", "title": keyword, "file_url": "",
+            "file_path": save_path, "file_size": os.path.getsize(save_path),
+            "width": width, "height": height, "duration": 0,
+            "mime_type": "image/jpeg", "extension": ".jpg",
+        }
+
+    @staticmethod
+    def _local_dimensions(path, media_type):
+        """Read dimensions for older uploads whose Media row has no metadata."""
+        if media_type == "image":
+            try:
+                from PIL import Image as PILImage
+                with PILImage.open(path) as image:
+                    return image.size
+            except Exception:
+                return (0, 0)
+
+        ffprobe = shutil.which("ffprobe")
+        if not ffprobe:
+            ffmpeg = shutil.which("ffmpeg")
+            if ffmpeg:
+                sibling = os.path.join(os.path.dirname(ffmpeg), "ffprobe.exe" if os.name == "nt" else "ffprobe")
+                if os.path.isfile(sibling):
+                    ffprobe = sibling
+        if not ffprobe:
+            return (0, 0)
+        try:
+            probe = subprocess.run(
+                [ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                 "-of", "json", str(path)],
+                capture_output=True, text=True, timeout=20, check=True,
+            )
+            stream = (json.loads(probe.stdout).get("streams") or [{}])[0]
+            return (stream.get("width", 0), stream.get("height", 0))
+        except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError):
+            return (0, 0)
+
+    @staticmethod
+    def _find_local_match(db, scene, keyword, media_type, orientation, excluded_urls):
+        """Reuse a user's stored, scene-matching, high-resolution media file."""
+        query = (db.query(Media)
+                 .filter(Media.user_id == scene.user_id,
+                         Media.media_type == media_type,
+                         Media.status == "ready")
+                 .order_by(Media.updated_at.desc())
+                 .limit(500))
+        candidates = []
+        for item in query.all():
+            if item.file_url and item.file_url in excluded_urls:
+                continue
+            path = _storage_path(item.file_path)
+            if not path:
+                continue
+            width, height = item.width, item.height
+            if not width or not height:
+                width, height = DownloaderService._local_dimensions(path, media_type)
+            candidate = {
+                "record": item,
+                "title": item.title or "",
+                "tags": item.file_name or "",
+                "url": item.file_url or "",
+                "width": width,
+                "height": height,
+            }
+            candidates.append(candidate)
+        selected = best_for_query(
+            candidates,
+            lambda item: (item["width"], item["height"]),
+            query=keyword,
+            media_type=media_type,
+            orientation=orientation,
+            min_video_long_side=1280,
+        )
+        return selected["record"] if selected else None
+
+    @staticmethod
     def _search_queries(scene, keyword):
-        """Try scene/topic, then niche, then project; never use unrelated defaults."""
-        content = scene.content
+        """Build strict relevance tiers: scene, selected topic, niche, project."""
+        content = getattr(scene, "content", None)
+        project = getattr(scene, "project", None) or getattr(content, "project", None)
         config = getattr(content, "generation_config", None) or {}
-        project = getattr(scene, "project", None)
-        brand = getattr(project, "brand", None)
-        normalize = lambda value: re.sub(r"[^a-z0-9]", "", str(value or "").lower())
-        topic = config.get("topic") or getattr(content, "title", "")
-        topic_queries = [keyword]
-        if len(keyword.split()) > 2:
-            topic_queries.append(" ".join(keyword.split()[:2]))
-        topic_queries.append(topic)
-        niche = config.get("niche") or getattr(project, "niche", "") or getattr(brand, "niche", "")
-        scope = next((scope for name, scope in VISUAL_NICHE_BOUNDARIES.items()
-                      if normalize(name) in {normalize(niche), normalize(getattr(brand, "name", ""))}), "")
-        if scope:
-            niche_queries = [term.strip() for term in scope.split(",")]
-            # Prefer boundary subjects mentioned by the topic. Rotate ties to
-            # avoid always choosing the same fallback subject for every scene.
-            offset = (scene.scene_number - 1) % len(niche_queries)
-            niche_queries = niche_queries[offset:] + niche_queries[:offset]
-            words = set(re.findall(r"[a-z]+", f"{topic} {keyword}".lower()))
-            niche_queries.sort(key=lambda term: -len(words & set(re.findall(r"[a-z]+", term.lower()))))
-        else:
-            niche_queries = re.split(r"[,/&]", niche or "")
-        project_queries = [getattr(project, field, "") for field in ("topic", "niche", "title")]
-        seen, queries = set(), []
-        for level, values in (("topic", topic_queries), ("niche", niche_queries[:3]), ("project", project_queries)):
-            for value in values:
-                if not isinstance(value, str):
-                    continue
-                value = re.sub(r"\s+", " ", value.replace("_", " ")).strip()
-                if value and value.casefold() not in seen:
-                    seen.add(value.casefold())
-                    queries.append((level, value))
+        candidates = [
+            ("scene", keyword),
+            ("topic", config.get("topic") or getattr(content, "title", None)),
+            ("niche", config.get("niche") or getattr(project, "niche", None)),
+            ("project", getattr(project, "topic", None) or getattr(project, "title", None)),
+        ]
+        queries = []
+        seen = set()
+        for level, value in candidates:
+            value = re.sub(r"\s+", " ", str(value or "").replace("_", " ")).strip()
+            key = value.casefold()
+            if value and key not in seen:
+                queries.append((level, value))
+                seen.add(key)
         return queries
 
     @staticmethod
@@ -192,7 +300,7 @@ class DownloaderService:
                     "file_url": media.file_url,
 
                     "status": media.status,
-                    "match_level": next((level for level in ("topic", "niche", "project")
+                    "match_level": next((level for level in ("scene",)
                                          if (media.title or "").startswith(f"Scene {scene.scene_number} [{level}]:")), None),
 
                 }
@@ -263,57 +371,126 @@ class DownloaderService:
 
         media = None
         provider_errors = []
+        provider_results = {}
         orientation = DownloaderService._media_orientation(scene)
 
         failed_providers = set()
-        match_level = "topic"
+        match_level = "scene"
         excluded_urls = list((getattr(scene.content, "generation_config", None) or {}).get("excluded_media_urls", []))
         used_in_output = (db.query(Media.file_url).join(Scene, Scene.media_id == Media.id)
                           .filter(Scene.content_id == scene.content_id, Scene.id != scene.id).all())
         excluded_urls.extend(url for (url,) in used_in_output if url)
-        clients = [PexelsClient, PixabayClient]
+        used_media_ids = {media_id for (media_id,) in (
+            db.query(Scene.media_id)
+            .filter(Scene.content_id == scene.content_id, Scene.id != scene.id)
+            .all()
+        ) if media_id}
+        primary_clients = [PexelsClient, PixabayClient]
+        fourth_clients = []
         if media_type == "video" and CoverrClient.API_KEY:
-            clients.append(CoverrClient)
+            fourth_clients.append(CoverrClient)
         if media_type == "image" and OpenverseClient.ENABLED:
-            clients.append(OpenverseClient)
-        for match_level, query in search_queries:
+            fourth_clients.append(OpenverseClient)
+
+        def search_clients(clients, query_level, query):
+            nonlocal media, match_level
             for client in clients:
                 if client in failed_providers:
                     continue
+                provider_name = client.__name__.replace("Client", "")
                 try:
-                    media = client.search_and_download(
+                    found = client.search_and_download(
                         keyword=query, media_type=media_type, save_path=filepath,
-                        orientation=orientation if query == search_keyword else None,
+                        orientation=orientation,
                         **({"excluded_urls": excluded_urls} if excluded_urls else {}),
                     )
-                except VisualResolutionError:
-                    message = "Provider returned a photo below 1080p. Try another search or upload a high-resolution visual."
-                    if message not in provider_errors:
-                        provider_errors.append(message)
-                    continue
                 except VisualSizeLimitError:
-                    message = "Images and video clips must be 1 GB or smaller. Try another search."
-                    if message not in provider_errors:
-                        provider_errors.append(message)
+                    provider_results[provider_name] = "found a visual that exceeds the 1 GB file limit"
+                    provider_errors.append(f"{provider_name}: visual exceeds the 1 GB file limit")
                     continue
                 except Exception as exc:
                     status = getattr(getattr(exc, "response", None), "status_code", None)
-                    credentials_failed = getattr(exc, "credential_error", False) or status in (401, 403) or not client.API_KEY
-                    reason = (f"API credentials rejected or missing; update {client.__name__.replace('Client', '').upper()}_API_KEY in the backend environment and restart the backend" if credentials_failed
+                    credentials_failed = getattr(exc, "credential_error", False) or status in (401, 403) or not getattr(client, "API_KEY", None)
+                    provider_key = f"{client.__name__.replace('Client', '').upper()}_API_KEY"
+                    reason = (f"API credentials rejected or missing; update {provider_key} in the backend environment and restart the backend" if credentials_failed
                               else "rate limit reached; retry later" if status == 429
                               else "search request rejected (HTTP 400); check search parameters" if status == 400
                               else "request failed; retry later")
-                    provider_error = f"{client.__name__.replace('Client', '')}: {reason}"
-                    if provider_error not in provider_errors:
-                        provider_errors.append(provider_error)
-                    # Retrying a broken/rate-limited provider for every query only delays fallback.
+                    provider_results[provider_name] = reason
+                    provider_errors.append(f"{provider_name}: {reason}")
                     if status != 400 or credentials_failed:
                         failed_providers.add(client)
                     continue
-                if media:
-                    break
+                if found:
+                    media = found
+                    provider_results[provider_name] = f"downloaded a matching {query_level}-related visual"
+                    match_level = query_level
+                    return
+                provider_results[provider_name] = f"searched; no scene-matching visual for {query_level}"
+
+        # Keep each source in the requested order for every relevance tier:
+        # scene first, then topic, niche, and project.
+        for query_level, query in search_queries:
+            search_clients([PexelsClient], query_level, query)
             if media:
                 break
+            search_clients([PixabayClient], query_level, query)
+            if media:
+                break
+
+            local_record = DownloaderService._find_local_match(
+                db, scene, query, media_type, orientation, excluded_urls,
+            )
+            if local_record and local_record.id not in used_media_ids:
+                media = {
+                    "reuse_media_id": local_record.id,
+                    "provider": local_record.provider or "Local storage",
+                    "title": local_record.title or local_record.file_name,
+                    "file_name": local_record.file_name,
+                    "file_path": str(_storage_path(local_record.file_path)),
+                    "file_url": local_record.file_url or "",
+                    "mime_type": local_record.mime_type,
+                    "extension": local_record.extension,
+                    "duration": local_record.duration,
+                    "width": local_record.width,
+                    "height": local_record.height,
+                    "file_size": local_record.file_size,
+                }
+                provider_results["Local storage"] = f"reused a matching {query_level}-related visual"
+                match_level = "local"
+                break
+            provider_results["Local storage"] = f"no unused scene-matching {query_level} visual"
+
+            if fourth_clients:
+                search_clients(fourth_clients, query_level, query)
+                if media:
+                    break
+
+        # Final image fallback creates a new visual from this scene's visual keyword.
+        if not media and media_type == "image":
+            try:
+                generated_scene = SimpleNamespace(
+                    user_id=scene.user_id, project_id=scene.project_id,
+                    scene_number=scene.scene_number, content=scene.content,
+                    keyword=search_keyword, image_prompt=search_keyword,
+                    video_prompt=search_keyword,
+                )
+                media = CloudflareImageService.generate(db, generated_scene, filepath, orientation)
+                provider_results["AI image generation"] = "generated a scene-specific visual"
+                match_level = "generated"
+            except Exception as exc:
+                cloudflare_error = str(exc)[:120]
+                try:
+                    media = DownloaderService._generate_pollinations(
+                        search_keyword, filepath, orientation,
+                    )
+                    provider_results["Pollinations AI"] = "generated a scene-specific visual"
+                    match_level = "generated"
+                except Exception as fallback_exc:
+                    provider_results["AI image generation"] = (
+                        f"Cloudflare unavailable ({cloudflare_error}); "
+                        f"Pollinations unavailable ({str(fallback_exc)[:120]})"
+                    )
 
         # ======================================================
         # Validate Download
@@ -321,16 +498,12 @@ class DownloaderService:
 
         if not media:
 
-            if provider_errors:
-                raise HTTPException(status_code=503, detail="No media could be downloaded. " + "; ".join(provider_errors) + ". Any other provider returned no matching asset. Retry or upload scene media.")
-
-            raise HTTPException(
-
-                status_code=404,
-
-                detail="No relevant media at 1080p or higher found after topic, niche, and project searches. Refine the search phrase or upload a high-resolution visual.",
-
-            )
+            attempts = "; ".join(f"{name}: {status}" for name, status in provider_results.items())
+            detail = "No scene-matching visual was found from stock providers or local storage. "
+            if attempts:
+                detail += attempts + ". "
+            detail += "Try a more concrete English subject and action for this scene, or upload a visual."
+            raise HTTPException(status_code=503 if provider_errors else 404, detail=detail)
 
         if not os.path.exists(media["file_path"]):
 
@@ -346,7 +519,7 @@ class DownloaderService:
         # Create Media Record
         # ======================================================
 
-        media_record = Media(
+        media_record = db.query(Media).filter(Media.id == media["reuse_media_id"]).first() if media.get("reuse_media_id") else Media(
 
             user_id=scene.user_id,
 
@@ -354,11 +527,13 @@ class DownloaderService:
 
             media_type=scene.media_type,
 
-            provider=media["provider"],
+            # The database provider column is VARCHAR(50); AI model identifiers
+            # can be much longer than stock provider names.
+            provider=str(media.get("provider") or "Unknown")[:50],
 
             title=f"Scene {scene.scene_number} [{match_level}]: {media.get('title') or query}"[:255],
 
-            file_name=filename,
+            file_name=media.get("file_name") or filename,
 
             file_path=media["file_path"],
 
@@ -386,9 +561,9 @@ class DownloaderService:
 
         try:
 
-            db.add(media_record)
-
-            db.flush()
+            if not media.get("reuse_media_id"):
+                db.add(media_record)
+                db.flush()
 
             # Update Scene
 

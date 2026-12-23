@@ -10,7 +10,7 @@ from app.models.media import Media
 from app.models.voice import Voice
 
 from app.core.ffmpeg_client import FFmpegClient
-from app.core.subtitle_burner import SubtitleBurner
+from app.core.subtitle_client import SubtitleClient
 from app.core.visual_style import resolve_layout
 
 
@@ -154,6 +154,31 @@ class RenderService:
         from app.core.brand_credit import output_brand_name
         username = output_brand_name(scene.content)
         overlay_text = str(scene.text or "").strip()
+        is_reel = "reel" in content_type
+        dynamic_text_cues = None
+        if is_reel and not as_image and overlay_text:
+            speech_duration = FFmpegClient.audio_duration(abs_audio_path) if abs_audio_path else float(scene.duration or 5)
+            scene_cues = SubtitleClient.generate_cues(
+                text=overlay_text,
+                duration=speech_duration,
+                # Show each scene's complete text once; Pillow wraps it into
+                # readable lines without cycling or moving words between cues.
+                words_per_line=max(1, len(overlay_text.split())),
+                weight_by_words=True,
+            )
+            dynamic_text_cues = []
+            indicator_steps = 6
+            for cue_start, cue_end, cue_text in scene_cues:
+                cue_duration = cue_end - cue_start
+                for step in range(indicator_steps):
+                    start = cue_start + cue_duration * step / indicator_steps
+                    end = cue_start + cue_duration * (step + 1) / indicator_steps
+                    dynamic_text_cues.append(
+                        (start, end, cue_text, (step + 1) / indicator_steps)
+                    )
+            # The scene text is now rendered as timed captions instead of one
+            # static block. Other content formats keep their existing overlay.
+            overlay_text = ""
         logo_path = None
         logo_url = branding.get("logo")
         if logo_url:
@@ -191,28 +216,29 @@ class RenderService:
         ).first() is not None
 
         render_result = FFmpegClient.render_media(
-            video_path=abs_video_path,
-            audio_path=abs_audio_path,
-            output_path=abs_output_path,
-            duration=scene.duration or 5,
-            width=output_width,
-            height=output_height,
-            overlay_text=overlay_text,
-            username=username,
-            platform=platform,
-            logo_path=logo_path,
-            text_x_pct=text_position.get("x"),
-            text_y_pct=text_position.get("y"),
-            logo_x_pct=logo_position.get("x"),
-            logo_y_pct=logo_position.get("y"),
-            username_x_pct=username_position.get("x"),
-            username_y_pct=username_position.get("y"),
-            transition=scene.transition or "fade",
-            entrance_transition=has_previous_scene,
-            visual_style=visual_style,
-            overlay_opacity=generation_config.get("overlay_opacity"),
-            as_image=as_image,
-        )
+                video_path=abs_video_path,
+                audio_path=abs_audio_path,
+                output_path=abs_output_path,
+                duration=scene.duration or 5,
+                width=output_width,
+                height=output_height,
+                overlay_text=overlay_text,
+                username=username,
+                platform=platform,
+                logo_path=logo_path,
+                text_x_pct=50 if dynamic_text_cues else text_position.get("x"),
+                text_y_pct=50 if dynamic_text_cues else text_position.get("y"),
+                logo_x_pct=logo_position.get("x"),
+                logo_y_pct=logo_position.get("y"),
+                username_x_pct=username_position.get("x"),
+                username_y_pct=username_position.get("y"),
+                transition=scene.transition or "fade",
+                entrance_transition=has_previous_scene,
+                visual_style=visual_style,
+                overlay_opacity=generation_config.get("overlay_opacity"),
+                as_image=as_image,
+                dynamic_text_cues=dynamic_text_cues,
+            )
 
         # =====================================================
         # Save Media

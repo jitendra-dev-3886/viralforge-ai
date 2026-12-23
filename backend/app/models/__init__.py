@@ -13,6 +13,7 @@ from .voice import Voice
 from .image import Image
 from .social_account import SocialAccount
 from .niche import Niche
+from .growth_research import GrowthResearch
 
 __all__ = [
     "User",
@@ -30,6 +31,7 @@ __all__ = [
     "Image",
     "SocialAccount",
     "Niche",
+    "GrowthResearch",
 
     
 ]

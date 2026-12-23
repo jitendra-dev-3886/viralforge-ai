@@ -11,12 +11,15 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.core.security import get_current_user_id
 from app.models.media import Media
+from app.models.scene import Scene
+from app.models.content import Content
+from app.models.schedule import Schedule
 from app.schemas.media import (
     MediaCreate,
     MediaDownloadRequest,
     MediaUpdate,
 )
-from app.services.media_service import MediaService
+from app.services.media_service import MediaService, _file_is_shared
 
 router = APIRouter(
     prefix="/api/media",
@@ -126,6 +129,76 @@ def update_media(
 # ==========================================================
 # Delete Media
 # ==========================================================
+
+@router.post("/published-visual-files/delete")
+def delete_published_visual_files(
+    request: dict,
+    db: Session = Depends(get_db),
+    user_id: int = Depends(get_current_user_id),
+):
+    """Remove published scene image/video files while preserving every DB row."""
+    project_id = request.get("project_id")
+    if not isinstance(project_id, int) or isinstance(project_id, bool) or project_id <= 0:
+        raise HTTPException(status_code=400, detail="A valid project_id is required.")
+
+    media_items = (
+        db.query(Media)
+        .join(Scene, Scene.media_id == Media.id)
+        .join(Content, Content.id == Scene.content_id)
+        .join(Schedule, Schedule.content_id == Content.id)
+        .filter(
+            Media.user_id == user_id,
+            Media.project_id == project_id,
+            Media.media_type.in_(("image", "video")),
+            Scene.user_id == user_id,
+            Content.user_id == user_id,
+            Schedule.user_id == user_id,
+            Schedule.project_id == project_id,
+            Schedule.status == "published",
+        )
+        .distinct()
+        .all()
+    )
+
+    deleted = skipped = failed = 0
+    deleted_media_ids = []
+    for media in media_items:
+        path = _safe_media_path(media.file_path)
+        scene_links = db.query(Scene).filter(
+            Scene.media_id == media.id,
+            Scene.user_id == user_id,
+            Scene.project_id == project_id,
+        ).all()
+        has_unpublished_scene = any(
+            db.query(Schedule.id)
+            .filter(
+                Schedule.user_id == user_id,
+                Schedule.project_id == project_id,
+                Schedule.content_id == scene.content_id,
+                Schedule.status == "published",
+            )
+            .first() is None
+            for scene in scene_links
+        )
+        if (path is None or not path.is_file() or has_unpublished_scene
+                or _file_is_shared(db, media, path)):
+            skipped += 1
+            continue
+        try:
+            path.unlink()
+            deleted += 1
+            deleted_media_ids.append(media.id)
+        except OSError:
+            failed += 1
+
+    return {
+        "success": True,
+        "deleted": deleted,
+        "skipped": skipped,
+        "failed": failed,
+        "deleted_media_ids": deleted_media_ids,
+        "database_changed": False,
+    }
 
 @router.delete("/{media_id}")
 def delete_media(

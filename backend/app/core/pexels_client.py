@@ -113,56 +113,25 @@ class PexelsClient:
         orientation: str | None = None,
         excluded_urls=None,
     ):
-
-        data = cls.search_images(
-            query=query,
-            per_page=20,
-            orientation=orientation,
-        )
-
-        photos = data.get(
-            "photos",
-            [],
-        )
-
         excluded = {url.split("?")[0] for url in (excluded_urls or [])}
-        photos = [item for item in photos if not any(str(url).split("?")[0] in excluded for url in item.get("src", {}).values())]
-        if not photos:
-            return cls.first_image(query, excluded_urls=excluded_urls) if orientation else None
-
-        photo = best_for_query(
-            photos,
-            lambda item: (item.get("width"), item.get("height")),
-            query=query,
-            media_type="image",
-            orientation=orientation,
-        )
-
-        if not photo:
-            return cls.first_image(query, excluded_urls=excluded_urls) if orientation else None
-
-        return {
-
-            "provider": "Pexels",
-
-            "title": photo.get(
-                "alt",
-                query,
-            ),
-
-            "file_url": photo["src"].get("original") or photo["src"]["large2x"],
-
-            "width": photo.get("width", 0),
-
-            "height": photo.get("height", 0),
-
-            "mime_type": "image/jpeg",
-
-            "extension": ".jpg",
-
-            "duration": 0,
-
-        }
+        for page in (1, 2):
+            data = cls.search_images(query=query, per_page=20, page=page, orientation=orientation)
+            photos = [item for item in data.get("photos", [])
+                      if not any(str(url).split("?")[0] in excluded for url in item.get("src", {}).values())]
+            photo = best_for_query(photos, lambda item: (item.get("width"), item.get("height")),
+                                   query=query, media_type="image", orientation=orientation)
+            if photo:
+                return {
+                    "provider": "Pexels",
+                    "title": photo.get("alt") or query,
+                    "file_url": photo["src"].get("original") or photo["src"]["large2x"],
+                    "width": photo.get("width", 0),
+                    "height": photo.get("height", 0),
+                    "mime_type": "image/jpeg",
+                    "extension": ".jpg",
+                    "duration": 0,
+                }
+        return cls.first_image(query, excluded_urls=excluded_urls) if orientation else None
 
     # ==========================================================
     # First Video
@@ -175,71 +144,36 @@ class PexelsClient:
         orientation: str | None = None,
         excluded_urls=None,
     ):
-
-        data = cls.search_videos(
-            query=query,
-            per_page=20,
-            orientation=orientation,
-        )
-
-        videos = data.get(
-            "videos",
-            [],
-        )
-
         excluded = {url.split("?")[0] for url in (excluded_urls or [])}
-        videos = [item for item in videos if not any(str(file.get("link", "")).split("?")[0] in excluded for file in item.get("video_files", []))]
-        if not videos:
-            return cls.first_video(query, excluded_urls=excluded_urls) if orientation else None
-
-        video = best_for_query(
-            videos,
-            lambda item: (item.get("width"), item.get("height")),
-            query=query,
-            media_type="video",
-            orientation=orientation,
-        )
-
-        if not video:
-            return cls.first_video(query, excluded_urls=excluded_urls) if orientation else None
-
-        files = video.get(
-            "video_files",
-            [],
-        )
-
-        if not files:
-            return None
-
-        best = best_by_dimensions(
-            [item for item in files if item.get("file_type") in (None, "video/mp4")],
-            lambda item: (item.get("width"), item.get("height")),
-            media_type="video",
-            orientation=orientation,
-        )
-
-        if not best or not best.get("link"):
-            return None
-
-        return {
-
-            "provider": "Pexels",
-
-            "title": query,
-
-            "file_url": best["link"],
-
-            "width": best.get("width", 0),
-
-            "height": best.get("height", 0),
-
-            "mime_type": "video/mp4",
-
-            "extension": ".mp4",
-
-            "duration": int(video.get("duration", 0)),
-
-        }
+        for page in (1, 2):
+            data = cls.search_videos(query=query, per_page=20, page=page, orientation=orientation)
+            videos = [item for item in data.get("videos", [])
+                      if not any(str(file.get("link", "")).split("?")[0] in excluded for file in item.get("video_files", []))]
+            video = best_for_query(videos, lambda item: (item.get("width"), item.get("height")),
+                                   query=query, media_type="video", orientation=orientation)
+            if not video:
+                continue
+            files = video.get("video_files", [])
+            if not files:
+                continue
+            best = best_by_dimensions(
+                [item for item in files if item.get("file_type") in (None, "video/mp4")],
+                lambda item: (item.get("width"), item.get("height")),
+                media_type="video", orientation=orientation,
+            )
+            if not best or not best.get("link"):
+                continue
+            return {
+                "provider": "Pexels",
+                "title": query,
+                "file_url": best["link"],
+                "width": best.get("width", 0),
+                "height": best.get("height", 0),
+                "mime_type": "video/mp4",
+                "extension": ".mp4",
+                "duration": int(video.get("duration", 0)),
+            }
+        return cls.first_video(query, excluded_urls=excluded_urls) if orientation else None
 
     # ==========================================================
     # Download File

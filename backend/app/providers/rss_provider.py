@@ -24,7 +24,7 @@ class RSSProvider:
         for url in urls:
 
             try:
-                response = requests.get(url, params=params, timeout=10)
+                response = requests.get(url, params=params, timeout=5)
                 response.raise_for_status()
                 feed = ElementTree.fromstring(response.content)
                 for item in feed.findall(".//item")[:limit]:

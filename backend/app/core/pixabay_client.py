@@ -92,82 +92,53 @@ class PixabayClient:
 
     @classmethod
     def first_image(cls, query: str, orientation: str | None = None, excluded_urls=None):
-        data = cls.search_images(query=query, per_page=20, orientation=orientation)
-        hits = data.get("hits", [])
         excluded = {url.split("?")[0] for url in (excluded_urls or [])}
-        hits = [item for item in hits if not any(str(item.get(key, "")).split("?")[0] in excluded for key in ("largeImageURL", "webformatURL", "previewURL"))]
-        if not hits:
-            return cls.first_image(query, excluded_urls=excluded_urls) if orientation else None
-        image = best_for_query(
-            hits,
-            lambda item: (item.get("imageWidth"), item.get("imageHeight")),
-            query=query,
-            media_type="image",
-            orientation=orientation,
-        )
-        if not image:
-            return cls.first_image(query, excluded_urls=excluded_urls) if orientation else None
-        return {
-            "provider": "Pixabay",
-            "title": image.get("tags", query),
-            "file_url": image.get("imageURL") or image.get("largeImageURL"),
-            "width": image.get("imageWidth", 0),
-            "height": image.get("imageHeight", 0),
-            "mime_type": "image/jpeg",
-            "extension": ".jpg",
-            "duration": 0,
-        }
+        for page in (1, 2):
+            data = cls.search_images(query=query, per_page=20, page=page, orientation=orientation)
+            hits = [item for item in data.get("hits", [])
+                    if not any(str(item.get(key, "")).split("?")[0] in excluded
+                               for key in ("largeImageURL", "webformatURL", "previewURL"))]
+            image = best_for_query(hits, lambda item: (item.get("imageWidth"), item.get("imageHeight")),
+                                   query=query, media_type="image", orientation=orientation)
+            if image:
+                return {
+                    "provider": "Pixabay", "title": image.get("tags", query),
+                    "file_url": image.get("imageURL") or image.get("largeImageURL"),
+                    "width": image.get("imageWidth", 0), "height": image.get("imageHeight", 0),
+                    "mime_type": "image/jpeg", "extension": ".jpg", "duration": 0,
+                }
+        return cls.first_image(query, excluded_urls=excluded_urls) if orientation else None
 
     @classmethod
     def first_video(cls, query: str, orientation: str | None = None, excluded_urls=None):
-        data = cls.search_videos(query=query, per_page=20)
-        hits = data.get("hits", [])
         excluded = {url.split("?")[0] for url in (excluded_urls or [])}
-        hits = [item for item in hits if not any(str(file.get("url", "")).split("?")[0] in excluded for file in item.get("videos", {}).values())]
-        if not hits:
-            return None
+        for page in (1, 2):
+            data = cls.search_videos(query=query, per_page=20, page=page)
+            hits = [item for item in data.get("hits", [])
+                    if not any(str(file.get("url", "")).split("?")[0] in excluded
+                               for file in item.get("videos", {}).values())]
 
-        def video_dimensions(item):
-            files = item.get("videos", {})
-            largest = best_by_dimensions(
-                files.values(),
-                lambda file: (file.get("width"), file.get("height")),
-                media_type="video",
-                orientation=orientation,
-            )
-            return (
-                (largest or {}).get("width", 0),
-                (largest or {}).get("height", 0),
-            )
+            def video_dimensions(item):
+                files = item.get("videos", {})
+                largest = best_by_dimensions(files.values(), lambda file: (file.get("width"), file.get("height")),
+                                             media_type="video", orientation=orientation)
+                return (largest or {}).get("width", 0), (largest or {}).get("height", 0)
 
-        video = best_for_query(
-            hits,
-            video_dimensions,
-            query=query,
-            media_type="video",
-            orientation=orientation,
-        )
-        if not video:
-            return None
-        files = video.get("videos", {})
-        selected_file = best_by_dimensions(
-            files.values(),
-            lambda item: (item.get("width"), item.get("height")),
-            media_type="video",
-            orientation=orientation,
-        )
-        if not selected_file or not selected_file.get("url"):
-            return None
-        return {
-            "provider": "Pixabay",
-            "title": query,
-            "file_url": selected_file.get("url", ""),
-            "width": selected_file.get("width", 0),
-            "height": selected_file.get("height", 0),
-            "mime_type": "video/mp4",
-            "extension": ".mp4",
-            "duration": int(video.get("duration", 0)),
-        }
+            video = best_for_query(hits, video_dimensions, query=query,
+                                   media_type="video", orientation=orientation)
+            if not video:
+                continue
+            files = video.get("videos", {})
+            selected_file = best_by_dimensions(files.values(), lambda item: (item.get("width"), item.get("height")),
+                                               media_type="video", orientation=orientation)
+            if selected_file and selected_file.get("url"):
+                return {
+                    "provider": "Pixabay", "title": query, "file_url": selected_file["url"],
+                    "width": selected_file.get("width", 0), "height": selected_file.get("height", 0),
+                    "mime_type": "video/mp4", "extension": ".mp4",
+                    "duration": int(video.get("duration", 0)),
+                }
+        return None
 
     @classmethod
     def download_file(cls, url: str, save_path: str):

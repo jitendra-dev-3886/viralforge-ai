@@ -28,12 +28,12 @@ class ProviderAuth(requests.auth.AuthBase):
         return request
 
 
-def generate_user_content(provider, prompt, credentials, *, max_tokens=None):
+def generate_user_content(provider, prompt, credentials, *, max_tokens=None, timeout=(10, 180)):
     """Try the account's saved model order without changing shared settings."""
     models = list(dict.fromkeys([credentials["model"], *credentials.get("fallback_models", [])]))[:5]
     for index, model in enumerate(models):
         try:
-            result = _generate_single_model(provider, prompt, {**credentials, "model": model}, max_tokens=max_tokens)
+            result = _generate_single_model(provider, prompt, {**credentials, "model": model}, max_tokens=max_tokens, timeout=timeout)
             if len(models) > 1:
                 # Invalid JSON is a model failure, not a successful fallback.
                 # Use the same parser as content generation (including fences).
@@ -54,7 +54,7 @@ def generate_user_content(provider, prompt, credentials, *, max_tokens=None):
                 raise
 
 
-def _generate_single_model(provider, prompt, credentials, *, max_tokens=None):
+def _generate_single_model(provider, prompt, credentials, *, max_tokens=None, timeout=(10, 180)):
     """Request-local credentials only. Never mutate globals or use server keys."""
     key, model = credentials["api_key"], credentials["model"]
     if provider == "gemini":
@@ -81,7 +81,7 @@ def _generate_single_model(provider, prompt, credentials, *, max_tokens=None):
             body["generationConfig"]["maxOutputTokens"] = max_tokens
         else:
             body["max_tokens"] = max_tokens
-    response = requests.post(url, headers=headers, auth=ProviderAuth(key, provider == "gemini"), json=body, timeout=(10, 180), allow_redirects=False)
+    response = requests.post(url, headers=headers, auth=ProviderAuth(key, provider == "gemini"), json=body, timeout=timeout, allow_redirects=False)
     if not 200 <= response.status_code < 300:
         # Deliberately omit provider response bodies and request headers from errors.
         error = RuntimeError(f"Provider HTTP {response.status_code}")

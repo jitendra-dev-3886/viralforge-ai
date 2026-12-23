@@ -1,8 +1,10 @@
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from dotenv import load_dotenv
 from googleapiclient.discovery import build
+import httplib2
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BASE_DIR / ".env")
@@ -21,6 +23,8 @@ class YoutubeProvider:
             "youtube",
             "v3",
             developerKey=key,
+            http=httplib2.Http(timeout=8),
+            cache_discovery=False,
         )
 
     def get_trending(self, query: str | None = None, limit: int = 25, language: str = "en"):
@@ -42,7 +46,9 @@ class YoutubeProvider:
             ).isoformat().replace("+00:00", "Z")
             response = self.youtube.search().list(
                 part="snippet",
-                q=query,
+                # YouTube search uses the pipe character for OR; the word OR
+                # is treated as a query term and can produce invalid/poor searches.
+                q=re.sub(r"\s+OR\s+", "|", query, flags=re.IGNORECASE),
                 type="video",
                 order="viewCount",
                 regionCode="IN",

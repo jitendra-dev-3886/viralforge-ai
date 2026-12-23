@@ -156,7 +156,7 @@ export default function PreviewPanel({ data, username = "", brandName = "", logo
                     {scene.keyword && <p><strong>Visual:</strong> {scene.keyword}</p>}
                     {scene.media_provider && <p><strong>Source:</strong> {scene.media_provider}</p>}
                     <StockSourceCredit provider={scene.media_provider} />
-                    {scene.media_url && ["niche", "project"].includes(scene.media_match_level) && <p className="text-xs text-amber-700">{scene.media_match_level === "niche" ? "Niche-related" : "Project-related"} visual used because no closer match was found.</p>}
+                    {scene.media_url && ["topic", "niche", "project"].includes(scene.media_match_level) && <p className="text-xs text-amber-700">{scene.media_match_level === "topic" ? "Topic-related" : scene.media_match_level === "niche" ? "Niche-related" : "Project-related"} visual used because no closer scene match was found.</p>}
                 </div>
 
                 {scene.media_url && (

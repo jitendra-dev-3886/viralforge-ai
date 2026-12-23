@@ -40,7 +40,7 @@ class ContentService:
                 "status": scene.status, "media_id": scene.media_id,
                 "media_url": scene.media.file_url if scene.media else None,
                 "media_provider": scene.media.provider if scene.media else None,
-                "media_match_level": next((level for level in ("topic", "niche", "project")
+                "media_match_level": next((level for level in ("scene",)
                                            if scene.media and (scene.media.title or "").startswith(f"Scene {scene.scene_number} [{level}]:")), None),
             } for scene in sorted(content.scenes, key=lambda item: item.scene_number)],
         }

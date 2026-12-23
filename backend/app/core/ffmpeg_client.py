@@ -5,7 +5,7 @@ import re
 import math
 from pathlib import Path
 
-from app.core.text_overlay import render_caption, render_logo
+from app.core.text_overlay import render_caption, render_caption_underline, render_logo
 from app.core.platform_branding import render_platform_username
 from app.core.visual_style import get_style, render_style_frame, default_layout
 
@@ -72,7 +72,7 @@ class FFmpegClient:
         return {"success": True, "output": output_path}
 
     @staticmethod
-    def render_media(video_path: str, output_path: str, duration: int = 5, audio_path: str | None = None, width: int = 1080, height: int = 1920, overlay_text: str = "", username: str = "", logo_path: str | None = None, text_x_pct: float | None = None, text_y_pct: float | None = None, logo_x_pct: float | None = None, logo_y_pct: float | None = None, username_x_pct: float | None = None, username_y_pct: float | None = None, transition: str = "fade", visual_style: str | None = None, as_image: bool = False, overlay_opacity: dict | None = None, platform: str | None = None, entrance_transition: bool = False):
+    def render_media(video_path: str, output_path: str, duration: int = 5, audio_path: str | None = None, width: int = 1080, height: int = 1920, overlay_text: str = "", username: str = "", logo_path: str | None = None, text_x_pct: float | None = None, text_y_pct: float | None = None, logo_x_pct: float | None = None, logo_y_pct: float | None = None, username_x_pct: float | None = None, username_y_pct: float | None = None, transition: str = "fade", visual_style: str | None = None, as_image: bool = False, overlay_opacity: dict | None = None, platform: str | None = None, entrance_transition: bool = False, dynamic_text_cues: list[tuple] | None = None):
         """Normalize an image/video scene to MP4, with optional narration."""
         ffmpeg = FFmpegClient.check_ffmpeg()
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
@@ -106,10 +106,25 @@ class FFmpegClient:
         overlay_text_path = Path(f"{output_path}.overlay.png")
         username_text_path = Path(f"{output_path}.username.png")
         frame_path = Path(f"{output_path}.frame.png")
+        dynamic_text_paths = []
         try:
             render_caption(overlay_text, overlay_text_path, width, height, visual_style=visual_style, opacity=overlay_opacity.get("text"))
             render_platform_username(username, username_text_path, width, height, platform=platform, visual_style=visual_style, opacity=overlay_opacity.get("username"))
             render_style_frame(visual_style, frame_path, width, height)
+            for index, cue in enumerate(dynamic_text_cues or []):
+                _, _, caption = cue[:3]
+                progress = cue[3] if len(cue) > 3 else 1.0
+                caption_path = Path(f"{output_path}.dynamic_{index}.png")
+                render_caption(
+                    caption, caption_path, width, height,
+                    visual_style=visual_style, opacity=overlay_opacity.get("text"),
+                )
+                style = get_style(visual_style)
+                render_caption_underline(
+                    caption_path, width, progress,
+                    (style or {}).get("accent", "#e53935"),
+                )
+                dynamic_text_paths.append(caption_path)
             if logo_path and preset:
                 render_logo(logo_path, styled_logo_path, width, visual_style, height=height, opacity=overlay_opacity.get("logo"))
         except Exception:
@@ -117,10 +132,15 @@ class FFmpegClient:
             username_text_path.unlink(missing_ok=True)
             frame_path.unlink(missing_ok=True)
             styled_logo_path.unlink(missing_ok=True)
+            for caption_path in dynamic_text_paths:
+                caption_path.unlink(missing_ok=True)
             raise
         text_index = logo_index + (1 if logo_path else 0)
         username_index = text_index + 1
         command += ["-i", str(overlay_text_path), "-i", str(username_text_path), "-i", str(frame_path)]
+        dynamic_text_start = username_index + 2
+        for caption_path in dynamic_text_paths:
+            command += ["-i", str(caption_path)]
         def position(value, default):
             try:
                 return max(3.0, min(97.0, float(value))) / 100
@@ -157,11 +177,24 @@ class FFmpegClient:
             f"[base][{text_index}:v]overlay={caption_position(text_x, text_y)}[captioned];"
             f"[captioned][{username_index}:v]overlay={caption_position(username_x, username_y)}[branded]"
         )
+        current_layer = "branded"
         if logo_path:
             logo_filter = "null" if preset else f"scale={max(70, int(width*.10))}:-1"
-            filter_arg += f";[{logo_index}:v]{logo_filter}[logo];[branded][logo]overlay={caption_position(logo_x, logo_y)}[v]"
-        else:
-            filter_arg += ";[branded]null[v]"
+            filter_arg += f";[{logo_index}:v]{logo_filter}[logo];[branded][logo]overlay={caption_position(logo_x, logo_y)}[withlogo]"
+            current_layer = "withlogo"
+        for index, cue in enumerate(dynamic_text_cues or []):
+            start, end = cue[:2]
+            next_layer = f"dynamic_caption_{index}"
+            image_index = dynamic_text_start + index
+            x = position(text_x_pct, 50)
+            y = position(text_y_pct, 50)
+            filter_arg += (
+                f";[{current_layer}][{image_index}:v]overlay={caption_position(x, y)}:"
+                f"enable='between(t,{max(0.0, float(start)):.3f},{max(float(start), float(end)):.3f})'"
+                f"[{next_layer}]"
+            )
+            current_layer = next_layer
+        filter_arg += f";[{current_layer}]null[v]"
         command += [
             "-filter_complex", filter_arg, "-map", "[v]",
         ]
@@ -187,6 +220,8 @@ class FFmpegClient:
             username_text_path.unlink(missing_ok=True)
             frame_path.unlink(missing_ok=True)
             styled_logo_path.unlink(missing_ok=True)
+            for caption_path in dynamic_text_paths:
+                caption_path.unlink(missing_ok=True)
             temporary_output.unlink(missing_ok=True)
         if not output.exists() or output.stat().st_size <= 0:
             raise Exception("FFmpeg completed but the scene output was not created.")

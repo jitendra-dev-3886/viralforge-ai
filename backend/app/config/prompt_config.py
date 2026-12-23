@@ -56,7 +56,7 @@ BRAND_CONTENT_PROFILES = {
                     "Connect a familiar behavior to a carefully explained mechanism and a useful reflection; distinguish evidence from interpretation and avoid diagnosing viewers.",
                     "Understand everyday behavior and the link between thoughts, feelings and actions."),
     "intimacyindex": ("Realistic relationship situations, communication, attraction, emotional connection, boundaries and misunderstandings.",
-                      "Use a believable interaction, explain both perspectives and offer concrete words or a boundary to try; avoid manipulation and universal claims about partners.",
+                      "Use a believable romantic interaction, explain both perspectives and offer concrete words or a boundary to try; avoid manipulation and universal claims about partners. When it fits the scene, use attractive clearly adult women and couples with warm, sensual, intimate chemistry, expressive faces and elegant styling. Keep the mood romantic and tasteful, with no nudity or explicit sexual activity. Nature settings such as a garden, park, beach or forest are welcome when they fit the exact relationship moment. Keep the people and their relationship action central; never use standalone scenery as a substitute for the scene.",
                       "Practical ways to communicate, build mutual connection and maintain healthy boundaries."),
     "cosmicnight": ("Space phenomena, astronomy facts, cosmic scale, mysteries, planets, stars and black holes.",
                     "Use cinematic science storytelling with a precise scale comparison or explained phenomenon; distinguish established science from open questions and never invent surprising facts.",

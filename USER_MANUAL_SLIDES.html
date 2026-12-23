@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ViralForge AI — User Manual (Slide Deck)</title>
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --accent: #7c3aed;
+    --dark: #0f172a;
+    --gray: #64748b;
+    --light: #f8fafc;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #0f172a;
+    color: #1e293b;
+    overflow-x: hidden;
+  }
+  /* Slide container */
+  .deck {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .slides {
+    flex: 1;
+    overflow-y: auto;
+    scroll-snap-type: y mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+  .slide {
+    width: 100vw;
+    height: 100vh;
+    min-height: 100vh;
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    padding: 48px 64px;
+    background: var(--light);
+    position: relative;
+    page-break-after: always;
+  }
+  .slide:nth-child(even) { background: #f1f5f9; }
+  .slide:last-child { page-break-after: auto; }
+  /* Header on each slide */
+  .slide-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 24px;
+    border-bottom: 3px solid var(--primary);
+    padding-bottom: 12px;
+  }
+  .slide-title {
+    font-size: 30px;
+    font-weight: 800;
+    color: var(--dark);
+    letter-spacing: -0.5px;
+  }
+  .slide-subtitle {
+    font-size: 15px;
+    color: var(--gray);
+    margin-top: 4px;
+    font-weight: 500;
+  }
+  .slide-number {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--primary);
+    background: rgba(37,99,235,0.1);
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--primary);
+  }
+  /* Content */
+  .slide-body {
+    flex: 1;
+    overflow: visible;
+  }
+  h2 { font-size: 22px; color: var(--primary-dark); margin: 20px 0 10px; font-weight: 700; }
+  h3 { font-size: 17px; color: var(--dark); margin: 14px 0 6px; font-weight: 600; }
+  p { font-size: 15px; line-height: 1.6; margin: 6px 0; color: #334155; }
+  ul, ol { margin: 8px 0 8px 22px; line-height: 1.7; }
+  li { font-size: 14.5px; color: #334155; margin: 3px 0; }
+  strong { color: var(--dark); }
+  code {
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 13px;
+    background: #e2e8f0;
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: var(--primary-dark);
+  }
+  pre {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 10px 0;
+    overflow-x: auto;
+    border: 1px solid #334155;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; color: #334155; }
+  th { background: #e2e8f0; font-weight: 700; color: var(--dark); }
+  tr:nth-child(even) td { background: #f8fafc; }
+  /* Cards / grids */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-top: 12px; }
+  .card {
+    background: var(--card);
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+  }
+  .card h4 { font-size: 15px; color: var(--primary-dark); margin-bottom: 8px; font-weight: 700; }
+  .card p { font-size: 13.5px; margin: 4px 0; }
+  .badge {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 12px;
+    margin-right: 6px;
+    margin-bottom: 4px;
+  }
+  .badge-primary { background: #dbeafe; color: var(--primary-dark); }
+  .badge-purple { background: #ede9fe; color: var(--accent); }
+  .badge-green { background: #dcfce7; color: #166534; }
+  .badge-yellow { background: #fef3c7; color: #92400e; }
+  .badge-red { background: #fee2e2; color: #991b1b; }
+  .badge-blue { background: #bfdbfe; color: #1e40af; }
+  /* Footer */
+  .slide-footer {
+    margin-top: 24px;
+    border-top: 1px solid #cbd5e1;
+    padding-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--gray);
+  }
+  /* Callouts */
+  .callout {
+    border-left: 4px solid var(--primary);
+    background: #eff6ff;
+    padding: 12px 16px;
+    margin: 14px 0;
+    border-radius: 0 8px 8px 0;
+  }
+  .callout-warning { border-left-color: #f59e0b; background: #fffbeb; }
+  .callout-danger { border-left-color: #ef4444; background: #fef2f2; }
+  .callout-info { border-left-color: #06b6d4; background: #f0fdfa; }
+  .callout strong { color: var(--dark); }
+  /* Print */
+  @media print {
+    body { background: white; -webkit-print-color-adjust: exact; }
+    .slide { page-break-after: always; background: white !important; }
+    .slide:last-child { page-break-after: auto; }
+  }
+  /* Keyboard hint */
+  .kbd-hint {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--dark);
+    color: white;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    z-index: 100;
+  }
+  .kbd-hint kbd { background: #334155; padding: 2px 8px; border-radius: 4px; margin: 0 2px; }
+  .nav-dots {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    z-index: 100;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #94a3b8; cursor: pointer; }
+  .dot.active { background: var(--primary); }
+</style>
+</head>
+<body>
+
+<div class="kbd-hint">Use <kbd>Space</kbd> / <kbd>↓</kbd> / <kbd>PgDn</kbd> to advance &nbsp;·&nbsp; <kbd>↑</kbd> / <kbd>PgUp</kbd> to go back &nbsp;·&nbsp; <kbd>Ctrl+P</kbd> to print to PDF</div>
+<div class="nav-dots" id="navDots"></div>
+
+<div class="deck">
+  <div class="slides" id="slidesContainer">
+
+  <!-- ==================== SLIDE 1: TITLE ==================== -->
+  <div class="slide" id="slide1">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">ViralForge AI</div>
+        <div class="slide-subtitle">User Manual</div>
+      </div>
+      <div class="slide-number">1 / 18</div>
+    </div>
+    <div class="slide-body">
+      <div class="callout" style="border-left-color: var(--accent); background: #f5f3ff;">
+        <strong style="color: var(--accent);">AI-Powered Content Automation Platform</strong><br>
+        <span style="font-size: 18px;">ViralForge AI helps creators, marketers, startups, agencies, and businesses generate high-quality content, images, blogs, and social media posts in seconds from a single dashboard.</span>
+      </div>
+
+      <div class="grid-3" style="margin-top: 30px;">
+        <div class="card">
+          <div class="badge badge-blue">Built With</div>
+          <p><strong>Backend:</strong> Python 3.11+, FastAPI, SQLAlchemy, PostgreSQL, JWT, Uvicorn</p>
+          <p><strong>Frontend:</strong> React 19, Vite, Tailwind CSS, React Router, Axios</p>
+        </div>
+        <div class="card">
+          <div class="badge badge-purple">AI Providers</div>
+          <p>OpenAI · Google Gemini · Groq · Cerebras · OpenRouter · Mistral · Cloudflare Workers AI · Hugging Face · LocalAI/Ollama</p>
+        </div>
+        <div class="card">
+          <div class="badge badge-green">Social Platforms</div>
+          <p>Facebook · Instagram · LinkedIn · X · Threads · Pinterest · YouTube · TikTok</p>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top: 24px;">
+        <div class="card">
+          <h4>Who it's for</h4>
+          <ul style="margin-left: 18px;">
+            <li>Digital marketers</li>
+            <li>Content creators</li>
+            <li>Social media managers</li>
+            <li>Agencies</li>
+            <li>Startups</li>
+            <li>Business owners</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>What it produces</h4>
+          <ul style="margin-left: 18px;">
+            <li>Articles & blogs</li>
+            <li>Social media posts</li>
+            <li>AI-generated images</li>
+            <li>Videos & Reels</li>
+            <li>Narration / voice</li>
+            <li>SEO content</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Confidential — Internal Documentation</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 2: AGENDA ==================== -->
+  <div class="slide" id="slide2">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Agenda</div>
+        <div class="slide-subtitle">What this manual covers</div>
+      </div>
+      <div class="slide-number">2 / 18</div>
+    </div>
+    <div class="slide-body">
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-top: 0;">1 · Key Features</h3>
+          <p>AI writing, image generation, social automation, SEO, templates</p>
+          <h3>2 · Architecture</h3>
+          <p>Tech stack, AI providers, database</p>
+          <h3>3 · Installation & Setup</h3>
+          <p>Backend, frontend, one-click launcher</p>
+          <h3>4 · Configuration</h3>
+          <p>Environment variables, migrations, overlay dependencies</p>
+          <h3>5 · First-Time Setup</h3>
+          <p>Sign in, workspace, AI provider</p>
+        </div>
+        <div class="card">
+          <h3 style="margin-top: 0;">6 · Creating Content</h3>
+          <p>AI Studio workflow, Creation Workspace (6 steps)</p>
+          <h3>7 · Editing, Media & Voice</h3>
+          <p>Approve content, scene media, narration</p>
+          <h3>8 · Rendering & Visual Styles</h3>
+          <p>Merge/export, six visual styles</p>
+          <h3>9 · Scheduling & Publishing</h3>
+          <p>Manual queue, connected accounts, auto posting</p>
+          <h3>10 · Auto Mode</h3>
+          <p>Recurring generation, draft vs auto-publish</p>
+          <h3>11 · Plans, Billing & Super Admin</h3>
+          <p>Tiers, usage, owner accounts</p>
+          <h3>12 · Troubleshooting & Security</h3>
+          <p>Common fixes, security notes</p>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Confidential — Internal Documentation</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 3: KEY FEATURES ==================== -->
+  <div class="slide" id="slide3">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Key Features</div>
+        <div class="slide-subtitle">What ViralForge AI can do</div>
+      </div>
+      <div class="slide-number">3 / 18</div>
+    </div>
+    <div class="slide-body">
+      <div class="grid-2">
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">✍️ AI Writing</h4>
+          <ul style="margin-left: 18px; font-size: 14px;">
+            <li>Article writer · Blog generator</li>
+            <li>SEO article generator</li>
+            <li>Product description · Email writer</li>
+            <li>Marketing / landing / ad copy</li>
+            <li>Rewrite & improve · Summarize</li>
+            <li>Expand & shorten</li>
+          </ul>
+          <h4 style="color: var(--accent); margin-top: 16px;">🎨 AI Image Generation</h4>
+          <ul style="margin-left: 18px; font-size: 14px;">
+            <li>Text-to-image · AI art</li>
+            <li>Social / blog / product images</li>
+            <li>Thumbnails · Prompt enhancement</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">📱 Social Media Automation</h4>
+          <ul style="margin-left: 18px; font-size: 14px;">
+            <li>Captions · Hashtags · Content ideas</li>
+            <li>Carousel posts · Viral hooks</li>
+            <li>CTA generation for all platforms</li>
+          </ul>
+          <h4 style="color: var(--accent); margin-top: 16px;">🔍 SEO Tools</h4>
+          <ul style="margin-left: 18px; font-size: 14px;">
+            <li>SEO blog generator</li>
+            <li>Keyword optimization</li>
+            <li>Meta title/description · Slug</li>
+            <li>FAQ generator · Outline generator</li>
+          </ul>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-top: 20px;">
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">📋 Smart Templates</h4>
+          <ul style="margin-left: 18px; font-size: 14px;">
+            <li>Resume · Cover letter</li>
+            <li>Business proposal · Press release</li>
+            <li>Job description · Product launch</li>
+            <li>Business / sales / cold email</li>
+            <li>Newsletter</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">👤 User Mgmt & Billing</h4>
+          <ul style="margin-left: 18px; font-size: 14px;">
+            <li>JWT authentication · Login / register</li>
+            <li>Profile management · Password reset</li>
+            <li>Subscription plans · Usage tracking</li>
+            <li>Credit system · User dashboard</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 1 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 4: ARCHITECTURE ==================== -->
+  <div class="slide" id="slide4">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Architecture</div>
+        <div class="slide-subtitle">Tech stack and data flow</div>
+      </div>
+      <div class="slide-number">4 / 18</div>
+    </div>
+    <div class="slide-body">
+      <pre><code>                     +--------------------+
+                     |   React + Vite     |
+                     +---------+----------+
+                               |
+                          REST APIs
+                               |
+                     +---------v----------+
+                     |      FastAPI       |
+                     +---------+----------+
+                                |
+          +---------------------+---------------------+
+          |                                           |
+     AI Providers                                  PostgreSQL
+          |                                           |
+  +-------+--------+                                  |
+  |                |                                  |
+OpenAI        Google Gemini                       SQLAlchemy ORM
+ |
+Hugging Face · Groq · Cerebras · OpenRouter · Mistral · Cloudflare Workers AI · LocalAI/Ollama</code></pre>
+
+      <div class="grid-2" style="margin-top: 20px;">
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">Backend</h4>
+          <p style="font-size: 14px;">Python 3.11+ · FastAPI · SQLAlchemy · Alembic · PostgreSQL/MySQL · JWT · Pydantic · Uvicorn</p>
+        </div>
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">Frontend</h4>
+          <p style="font-size: 14px;">React 19 · Vite · Tailwind CSS · React Router · Axios · React Hook Form · Framer Motion</p>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 2 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 5: INSTALLATION ==================== -->
+  <div class="slide" id="slide5">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Installation — Backend</div>
+        <div class="slide-subtitle">Python virtual environment, dependencies, migrations</div>
+      </div>
+      <div class="slide-number">5 / 18</div>
+    </div>
+    <div class="slide-body">
+      <pre><code>cd backend
+python -m venv venv
+venv\Scripts\activate        # Windows
+# source venv/bin/activate   # macOS/Linux
+
+pip install -r requirements.txt
+copy .env.example .env       # Windows
+# cp .env.example .env       # macOS/Linux
+
+alembic upgrade head
+
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload</code></pre>
+      <div class="callout">
+        <strong>API:</strong> <code>http://localhost:8000</code><br>
+        <strong>Interactive docs:</strong> <code>http://localhost:8000/docs</code>
+      </div>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 3 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 6: INSTALLATION FRONTEND ==================== -->
+  <div class="slide" id="slide6">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Installation — Frontend</div>
+        <div class="slide-subtitle">Vite dev server and one-click launcher</div>
+      </div>
+      <div class="slide-number">6 / 18</div>
+    </div>
+    <div class="slide-body">
+      <pre><code>cd frontend
+npm install
+npm run dev</code></pre>
+      <div class="callout">
+        <strong>Frontend:</strong> <code>http://localhost:5173</code>
+      </div>
+      <div class="callout callout-info" style="margin-top: 14px;">
+        <strong>One-click launcher (Windows):</strong> Double-click <code>start.bat</code> at the project root — it launches both the FastAPI backend (port 8000) and the Vite frontend (port 5173) in separate terminal windows.
+      </div>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 3 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 7: CONFIGURATION ==================== -->
+  <div class="slide" id="slide7">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Configuration — Environment Variables</div>
+        <div class="slide-subtitle">Create backend/.env from backend/.env.example — never commit real keys</div>
+      </div>
+      <div class="slide-number">7 / 18</div>
+    </div>
+    <div class="slide-body">
+      <table>
+        <thead><tr><th style="width: 30%;">Setting</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>DATABASE_URL</code></td><td>PostgreSQL connection string</td></tr>
+          <tr><td><code>SUPER_ADMIN_EMAIL</code></td><td>Email granted super-admin access</td></tr>
+          <tr><td><code>SECRET_KEY</code> / <code>JWT_SECRET_KEY</code></td><td>JWT token signing key</td></tr>
+          <tr><td><code>API_CREDENTIAL_ENCRYPTION_KEY</code></td><td>Fernet key for encrypted provider credentials</td></tr>
+          <tr><td><code>GROQ_API_KEY</code>, <code>GEMINI_API_KEY</code>, <code>OPENAI_API_KEY</code>, <code>CEREBRAS_API_KEY</code></td><td>AI provider keys</td></tr>
+          <tr><td><code>PEXELS_API_KEY</code>, <code>PIXABAY_API_KEY</code></td><td>Stock media providers</td></tr>
+          <tr><td><code>COVERR_API_KEY</code></td><td>Coverr (video fallback)</td></tr>
+          <tr><td><code>OPENVERSE_ENABLED</code></td><td>Openverse CC0 photo fallback (true/false)</td></tr>
+          <tr><td><code>YOUTUBE_API_KEY</code>, <code>NEWS_API_KEY</code></td><td>Live niche-trend providers</td></tr>
+          <tr><td>Google / Facebook / Instagram OAuth client secrets</td><td>Social publishing OAuth</td></tr>
+        </tbody>
+      </table>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 4 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 8: MIGRATIONS & OVERLAY ==================== -->
+  <div class="slide" id="slide8">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Configuration — Migrations & Overlay Dependencies</div>
+        <div class="slide-subtitle">Database setup and Hindi text rendering</div>
+      </div>
+      <div class="slide-number">8 / 18</div>
+    </div>
+    <div class="slide-body">
+      <div class="card">
+        <h4 style="color: var(--primary-dark); margin-top: 0;">Database migrations</h4>
+        <pre style="font-size: 12px; margin: 8px 0;">alembic upgrade head</pre>
+        <p style="font-size: 14px;">Startup also seeds billing plans (<code>billing_plans</code>, <code>export_usage</code>, <code>plan_grants</code>) and publishing/automation schema keys.</p>
+      </div>
+      <div class="card" style="margin-top: 16px;">
+        <h4 style="color: var(--accent); margin-top: 0;">Overlay text — Pillow RAQM Hindi shaping</h4>
+        <ul style="margin-left: 18px; font-size: 14px;">
+          <li><strong>Windows:</strong> Install FriBiDi or set <code>FRIBIDI_DLL_PATH</code> to <code>libfribidi-0.dll</code>. Tesseract-OCR detected at <code>C:/Program Files/Tesseract-OCR</code>.</li>
+          <li><strong>Linux:</strong> Install FriBiDi library + Noto Devanagari fonts.</li>
+          <li>Restart the backend after changing these dependencies.</li>
+        </ul>
+      </div>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 4 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 9: FIRST-TIME SETUP ==================== -->
+  <div class="slide" id="slide9">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">First-Time Setup</div>
+        <div class="slide-subtitle">Sign in, configure workspace, set up AI provider</div>
+      </div>
+      <div class="slide-number">9 / 18</div>
+    </div>
+    <div class="slide-body">
+      <div class="grid-2">
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">1 · Sign in / register</h4>
+          <ol style="font-size: 14px; margin-left: 18px;">
+            <li>Open <code>http://localhost:5173</code></li>
+            <li>Register or sign in (email/password or OAuth)</li>
+            <li>Reach the dashboard</li>
+          </ol>
+          <h4 style="color: var(--primary-dark); margin-top: 18px;">2 · Configure workspace (in order)</h4>
+          <ol style="font-size: 14px; margin-left: 18px;">
+            <li><strong>Settings → Niches</strong> — add/edit/hide/delete niches</li>
+            <li><strong>Settings → Brands</strong> — create brand (niche, colors, font, logo)</li>
+            <li><strong>Projects</strong> — create a project, associate with a brand</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">3 · Set up your AI provider</h4>
+          <p style="font-size: 14px;"><strong>Settings → My AI providers</strong> → Select provider → Enter API key + model ID → Save</p>
+          <ul style="font-size: 14px; margin-left: 18px; margin-top: 10px;">
+            <li>Cloudflare: requires 32-char Account ID + Workers AI token; use <code>@cf/...</code> model IDs</li>
+            <li>Hugging Face: requires Inference Providers token + supported chat model</li>
+            <li>Keys are encrypted at rest and never returned to the browser</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 5 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 10: AI STUDIO ==================== -->
+  <div class="slide" id="slide10">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Creating Content — AI Studio</div>
+        <div class="slide-subtitle">Four-step guided generation workflow</div>
+      </div>
+      <div class="slide-number">10 / 18</div>
+    </div>
+    <div class="slide-body">
+      <ol style="font-size: 15px; line-height: 1.9; margin-left: 22px;">
+        <li><strong>Select</strong> project, platforms, formats, niche, and topic</li>
+        <li><strong>Choose</strong> package and provider</li>
+        <li><strong>Select</strong> a Visual style</li>
+        <li><strong>Preview</strong> formats, then select <strong>Generate</strong></li>
+      </ol>
+
+      <div class="callout" style="margin-top: 20px;">
+        <h4 style="margin: 0 0 8px 0; color: var(--primary-dark);">Format rules</h4>
+        <ul style="margin-left: 18px; font-size: 14px;">
+          <li><strong>Reels</strong> → video scenes</li>
+          <li><strong>Carousels & Quotes</strong> → images (carousels contain at least 3 image scenes)</li>
+          <li><strong>Quotes</strong> → choose हिंदी सुविचार (Hindi quotes) or English Quote</li>
+        </ul>
+      </div>
+
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 6 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 11: CREATION WORKSPACE ==================== -->
+  <div class="slide" id="slide11">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Creating Content — Creation Workspace</div>
+        <div class="slide-subtitle">Six-step guided flow at /creation-workspace</div>
+      </div>
+      <div class="slide-number">11 / 18</div>
+    </div>
+    <div class="slide-body">
+      <table>
+        <thead><tr><th style="width: 22%;">Step</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><strong>1 · Brief</strong></td><td>Define your content brief</td></tr>
+          <tr><td><strong>2 · Script</strong></td><td>Write or generate the script</td></tr>
+          <tr><td><strong>3 · Media</strong></td><td>Select or download scene media</td></tr>
+          <tr><td><strong>4 · Audio</strong></td><td>Generate narration and choose voice/music</td></tr>
+          <tr><td><strong>5 · Design & export</strong></td><td>Position overlays and render</td></tr>
+          <tr><td><strong>6 · Schedule</strong></td><td>Schedule for publishing</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-info" style="margin-top: 18px;">
+        <strong>Drafts:</strong> Brief settings and unsaved script edits are saved locally per user in this browser. Use <strong>Save draft</strong>; changing steps saves script edits to the project. <strong>Save layout</strong> saves overlay changes.<br>
+        <strong>Voice:</strong> Generate narration per scene; background music discovery/upload/mixing is removed from the workspace — workspace exports ignore any previously selected music. Image exports remain silent.<br>
+        <strong>Scheduling:</strong> uses the manual publishing queue and requires explicit approval.
+      </div>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 6 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 12: EDITING & APPROVING ==================== -->
+  <div class="slide" id="slide12">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Editing & Approving Content</div>
+        <div class="slide-subtitle">History → Edit → Save draft / Send to review / Approve</div>
+      </div>
+      <div class="slide-number">12 / 18</div>
+    </div>
+    <div class="slide-body">
+      <ol style="font-size: 15px; line-height: 1.9; margin-left: 22px;">
+        <li>Open <strong>History</strong> → select <strong>Edit</strong> beside an item</li>
+        <li>Edit title, hook, script, caption, hashtags, keywords, CTA</li>
+        <li>Edit each scene's text, duration, and transition</li>
+        <li>Reorder scenes with arrow buttons · Replace media · Delete a scene</li>
+        <li>Choose <strong>Save draft</strong>, <strong>Send to review</strong>, or <strong>Approve</strong></li>
+      </ol>
+
+      <div class="callout callout-warning" style="margin-top: 20px;">
+        <strong>Only approved content can be scheduled for publishing.</strong>
+      </div>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 7 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 13: MEDIA & SCENES ==================== -->
+  <div class="slide" id="slide13">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Media & Scenes</div>
+        <div class="slide-subtitle">Stock media download, AI generation, orientation</div>
+      </div>
+      <div class="slide-number">13 / 18</div>
+    </div>
+    <div class="slide-body">
+      <ul style="font-size: 14.5px; line-height: 1.8; margin-left: 22px;">
+        <li>Media downloaded from stock providers (Pexels, Pixabay, optional Coverr/Openverse) or generated via AI (Cloudflare Workers AI)</li>
+        <li><strong>Search priority:</strong> scene topic → niche → project</li>
+        <li><strong>Orientation:</strong> portrait → Reels/Shorts/Stories/carousel · landscape → long video/YouTube · square → default</li>
+        <li>Images below 1080p raise an error — shorten content or upload high-resolution visuals</li>
+        <li>Use <strong>Find new stock media</strong> on a failed scene; use <strong>Replace media</strong> if scene media is missing</li>
+      </ul>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 8 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 14: VOICE / NARRATION ==================== -->
+  <div class="slide" id="slide14">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Voice / Narration</div>
+        <div class="slide-subtitle">Edge-TTS text-to-speech per scene</div>
+      </div>
+      <div class="slide-number">14 / 18</div>
+    </div>
+    <div class="slide-body">
+      <p style="font-size: 14.5px;">Open <strong>Voice</strong> → select project, content item, and scene → choose Hindi/English and a natural voice → generate and preview</p>
+      <ul style="font-size: 14.5px; margin-left: 22px; line-height: 1.8;">
+        <li>Scene text loads automatically</li>
+        <li>Devanagari (Hindi) text auto-selects a Hindi-compatible voice</li>
+        <li>Regenerate narration after changing scene text</li>
+      </ul>
+      <div class="grid-2" style="margin-top: 16px;">
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">Hindi voices</h4>
+          <p style="font-size: 13px; font-family: monospace;">hi-IN-SwaraNeural · hi-IN-MadhurNeural</p>
+        </div>
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">English voices</h4>
+          <p style="font-size: 13px; font-family: monospace;">en-US-AriaNeural · en-US-JennyNeural · en-US-GuyNeural · en-US-DavisNeural · en-GB-SoniaNeural · en-GB-RyanNeural</p>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 9 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 15: RENDERING & EXPORTING ==================== -->
+  <div class="slide" id="slide15">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Rendering & Exporting</div>
+        <div class="slide-subtitle">Finish & merge → MP4 · Export → PNG / ZIP</div>
+      </div>
+      <div class="slide-number">15 / 18</div>
+    </div>
+    <div class="slide-body">
+      <div class="grid-2">
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">Render</h4>
+          <ol style="font-size: 14px; margin-left: 18px; line-height: 1.8;">
+            <li><strong>Finish & merge</strong> in AI Studio or Content Editor</li>
+            <li>Drag text, logo, and username into position</li>
+            <li>Optionally upload background music</li>
+            <li>Save layout → <strong>Merge all scenes</strong></li>
+            <li>Preview and download final MP4</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">Export</h4>
+          <ol style="font-size: 14px; margin-left: 18px; line-height: 1.8;">
+            <li>Open <strong>Export</strong></li>
+            <li>Download final videos, scene images/videos, narration</li>
+            <li>Select multiple items → download ZIP</li>
+            <li>Carousel → select all slide images → complete slide set</li>
+          </ol>
+        </div>
+      </div>
+      <div class="callout" style="margin-top: 18px;">
+        <strong>Styled image exports</strong> → PNGs (ZIP for multiple slides) · <strong>Merge all scenes</strong> → styled MP4 · <strong>Source downloads</strong> → original stock assets.
+      </div>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 10 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 16: VISUAL STYLES ==================== -->
+  <div class="slide" id="slide16">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Visual Styles</div>
+        <div class="slide-subtitle">Minimal · Bold · Cinematic · Professional · Playful · Scrapbook / Notes</div>
+      </div>
+      <div class="slide-number">16 / 18</div>
+    </div>
+    <div class="slide-body">
+      <ul style="font-size: 14.5px; line-height: 1.8; margin-left: 22px;">
+        <li>Choose a Visual style in <strong>Generate content</strong> — the preset applies to every selected output</li>
+        <li>Switch preview between Reel/Story, Carousel, Post/Quote, Long video before Generate</li>
+        <li>Writing tone remains a separate package option</li>
+      </ul>
+
+      <div class="grid-2" style="margin-top: 18px;">
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">Finish & export layout</h4>
+          <ul style="font-size: 14px; margin-left: 18px;">
+            <li>Export styled images → PNGs (ZIP for multiple slides)</li>
+            <li>Merge all scenes → styled MP4</li>
+            <li>Separate <strong>Overlay opacity</strong> sliders for logo, username, text</li>
+            <li><strong>Design layout</strong> restyles existing content without regenerating scenes</li>
+            <li><strong>Use preset positions</strong> resets overlays to the design's layout; drag to adjust, export again</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4 style="color: var(--accent); margin-top: 0;">Design notes</h4>
+          <p style="font-size: 14px;">Six designs keep the full photo/video visible with compact translucent backgrounds behind captions, small usernames, and logos — no badges. Uploaded logo transparency is preserved.</p>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 11 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 17: SCHEDULING & PUBLISHING ==================== -->
+  <div class="slide" id="slide17">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Scheduling & Publishing</div>
+        <div class="slide-subtitle">Manual queue + connected social accounts</div>
+      </div>
+      <div class="slide-number">17 / 18</div>
+    </div>
+    <div class="slide-body">
+      <div class="grid-2">
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">Manual publishing queue</h4>
+          <ol style="font-size: 14px; margin-left: 18px; line-height: 1.8;">
+            <li>Approve content in the editor</li>
+            <li>Open <strong>Scheduler</strong> → select item + date/time → schedule</li>
+            <li>After uploading to the platform, select <strong>Mark published</strong></li>
+          </ol>
+        </div>
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">Connected accounts → auto posting</h4>
+          <ol style="font-size: 14px; margin-left: 18px; line-height: 1.8;">
+            <li><strong>Settings → Connected social accounts</strong> → authorize Instagram, Facebook Pages, YouTube</li>
+            <li>Generate → review → export → approve content</li>
+            <li><strong>Scheduler</strong> → select content + <strong>Automatic</strong> → choose account + media</li>
+            <li>Review caption → choose future time → <strong>Schedule automatic post</strong></li>
+          </ol>
+        </div>
+      </div>
+
+      <table style="margin-top: 16px; font-size: 13px;">
+        <thead><tr><th style="width: 20%;">Platform</th><th style="width: 28%;">Account type</th><th>Media supported</th></tr></thead>
+        <tbody>
+          <tr><td>Instagram</td><td>Professional Business/Creator</td><td>Single feed images, carousels (2–10 images), Reels</td></tr>
+          <tr><td>Facebook</td><td>Managed Pages only</td><td>Page photo posts, Page Reels</td></tr>
+          <tr><td>YouTube</td><td>YouTube Data API v3</td><td>Videos/Shorts via resumable upload</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size: 13px; margin-top: 8px;">Server must remain running; queue checks every 10 seconds. Instagram feed images → JPEG; 4:5–1.91:1 aspect ratios. Media URLs must be publicly fetchable.</p>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 12 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 18: AUTO MODE ==================== -->
+  <div class="slide" id="slide18">
+    <div class="slide-header">
+      <div>
+        <div class="slide-title">Auto Mode</div>
+        <div class="slide-subtitle">Recurring scheduled content generation</div>
+      </div>
+      <div class="slide-number">18 / 18</div>
+    </div>
+    <div class="slide-body">
+      <div class="callout callout-info">
+        <strong>Create a schedule:</strong> one schedule per format/time (e.g., Instagram carousel at 09:00, Reel at 18:00). Select project, niche, language, writing tone, visual style, weekdays, timezone.
+      </div>
+
+      <div class="grid-2" style="margin-top: 16px;">
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">Run options</h4>
+          <table style="font-size: 13px;">
+            <tr><td style="width: 50%;"><strong>Save a draft for my approval</strong></td><td>Generates + exports, leaves for review. Use <strong>Review content</strong> → <strong>Approve and schedule</strong></td></tr>
+            <tr><td><strong>Publish automatically</strong></td><td>Generates, exports, and posts to connected account. Stories support drafts only</td></tr>
+            <tr><td><strong>Prepare ahead</strong></td><td>Starts generation N minutes before chosen time (default 30)</td></tr>
+            <tr><td><strong>Pause</strong></td><td>Stops future generation; in-progress generation won't queue a post</td></tr>
+          </table>
+        </div>
+        <div class="card">
+          <h4 style="color: var(--primary-dark); margin-top: 0;">Voice & music (videos)</h4>
+          <ul style="font-size: 14px; margin-left: 18px;">
+            <li>Narration for every scene by default; voice matches narration language</li>
+            <li>Choose voice and pace, or turn narration off</li>
+            <li>Select project music track + volume; upload once in Auto Mode</li>
+            <li>Failed narration or missing music → run left for review</li>
+          </ul>
+          <h4 style="color: var(--accent); margin-top: 14px;">Repetition guard</h4>
+          <p style="font-size: 13px;">Reuses latest 30 content items to discourage repeated angles; blocks matching/near-identical text and reused visual URLs.</p>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>ViralForge AI — User Manual</span>
+        <span>Section 13 of 18</span>
+      </div>
+    </div>
+  </div>
+
+  </div>
+</div>
+
+<script>
+const totalSlides = 18;
+let currentSlide = 1;
+
+function showSlide(n) {
+  if (n < 1) n = 1;
+  if (n > totalSlides) n = totalSlides;
+  currentSlide = n;
+
+  // Hide all slides
+  document.querySelectorAll('.slide').forEach(s => {
+    s.style.display = 'none';
+  });
+
+  // Show current slide
+  const active = document.getElementById('slide' + n);
+  if (active) {
+    active.style.display = 'flex';
+    window.scrollTo(0, 0);
+  }
+
+  // Update nav dots
+  document.querySelectorAll('.dot').forEach((d, i) => {
+    d.classList.toggle('active', i + 1 === n);
+  });
+
+  // Update URL hash
+  history.replaceState(null, null, '#slide' + n);
+}
+
+function buildNavDots() {
+  const container = document.getElementById('navDots');
+  for (let i = 1; i <= totalSlides; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'dot' + (i === 1 ? ' active' : '');
+    dot.onclick = () => showSlide(i);
+    container.appendChild(dot);
+  }
+}
+
+buildNavDots();
+showSlide(1);
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'PageDown') {
+    e.preventDefault();
+    showSlide(currentSlide + 1);
+  } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+    e.preventDefault();
+    showSlide(currentSlide - 1);
+  } else if (e.key === 'Home') {
+    showSlide(1);
+  } else if (e.key === 'End') {
+    showSlide(totalSlides);
+  }
+});
+
+// Handle hash navigation on load
+if (window.location.hash) {
+  const num = parseInt(window.location.hash.replace('#slide', ''), 10);
+  if (!isNaN(num) && num >= 1 && num <= totalSlides) {
+    showSlide(num);
+  }
+}
+</script>
+
+</body>
+</html>

@@ -1,6 +1,8 @@
 import re
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
 from time import monotonic
 from typing import Optional
 
@@ -14,7 +16,8 @@ def youtube_error_summary(exc):
     try:
         errors = json.loads(exc.content).get("error", {}).get("errors", [])
         known = {"quotaExceeded", "dailyLimitExceeded", "keyInvalid", "accessNotConfigured",
-                 "ipRefererBlocked", "forbidden", "rateLimitExceeded"}
+                 "ipRefererBlocked", "forbidden", "rateLimitExceeded", "badRequest",
+                 "invalidParameter", "invalidValue"}
         reason = next((item.get("reason") for item in errors if item.get("reason") in known), "unknown")
     except (AttributeError, ValueError, TypeError):
         pass
@@ -23,6 +26,55 @@ def youtube_error_summary(exc):
 class TrendService:
     """Return up to five live topics per language for any selected niche."""
     _cache = {}
+    _NICHE_SEEDS = {
+        "sarkariupdates": ("recruitment|government exam|official notification|admit card|exam result|eligibility|application deadline|government scheme", "सरकारी भर्ती|सरकारी परीक्षा|आधिकारिक सूचना|एडमिट कार्ड|परीक्षा परिणाम|पात्रता|आवेदन|सरकारी योजना"),
+        "aitechnology": ("artificial intelligence|AI agents|machine learning|software development|coding|automation|cybersecurity|APIs", "आर्टिफिशियल इंटेलिजेंस|एआई|कोडिंग|सॉफ्टवेयर|ऑटोमेशन|साइबर सुरक्षा|तकनीक|डेटा"),
+        "cosmicknowledge": ("space|planets|stars|black holes|galaxies|astronomy|space mission|universe", "अंतरिक्ष|ग्रह|तारे|ब्लैक होल|आकाशगंगा|ब्रह्मांड|अंतरिक्ष मिशन"),
+        "financialfreedom": ("saving|budgeting|investing|debt|financial planning|insurance|tax|credit score", "बचत|बजट|निवेश|कर्ज|वित्तीय योजना|बीमा|टैक्स|क्रेडिट स्कोर|पैसा"),
+        "loveromance": ("dating|romance|relationship|couples|attraction|communication|trust|boundaries", "डेटिंग|प्यार|प्रेम|रिश्ता|रिश्ते|आकर्षण|बातचीत|भरोसा|सीमाएं"),
+        "psychology": ("psychology|behavior|emotions|cognition|attachment|personality|memory|biases", "मनोविज्ञान|व्यवहार|भावनाएं|सोच|लगाव|व्यक्तित्व|याददाश्त|पूर्वाग्रह"),
+        "morningspiritual": ("spirituality|meditation|prayer|yoga|mantra|devotion|mindfulness|morning routine", "आध्यात्मिक|ध्यान|प्रार्थना|योग|मंत्र|भक्ति|सचेतन|सुबह की दिनचर्या"),
+        "intimacyindex": ("dating|romance|relationship|couples|attraction|communication|trust|boundaries", "डेटिंग|प्यार|प्रेम|रिश्ता|रिश्ते|आकर्षण|बातचीत|भरोसा|सीमाएं"),
+        "finlogic": ("saving|budgeting|investing|debt|financial planning|insurance|tax|credit score", "बचत|बजट|निवेश|कर्ज|वित्तीय योजना|बीमा|टैक्स|क्रेडिट स्कोर|पैसा"),
+        "cosmicnight": ("space|planets|stars|black holes|galaxies|astronomy|space mission|universe", "अंतरिक्ष|ग्रह|तारे|ब्लैक होल|आकाशगंगा|ब्रह्मांड|अंतरिक्ष मिशन"),
+        "psychopathcc": ("psychology|behavior|emotions|cognition|attachment|personality|memory|biases", "मनोविज्ञान|व्यवहार|भावनाएं|सोच|लगाव|व्यक्तित्व|याददाश्त|पूर्वाग्रह"),
+        "ystech": ("artificial intelligence|AI agents|machine learning|software development|coding|automation|cybersecurity|APIs", "आर्टिफिशियल इंटेलिजेंस|एआई|कोडिंग|सॉफ्टवेयर|ऑटोमेशन|साइबर सुरक्षा|तकनीक|डेटा"),
+        "zenhack": ("mindset|habits|discipline|focus|confidence|stress|productivity|personal growth", "मानसिकता|आदतें|अनुशासन|ध्यान|आत्मविश्वास|तनाव|उत्पादकता|व्यक्तिगत विकास"),
+    }
+
+    @staticmethod
+    def _identity(value):
+        return re.sub(r"[^a-z0-9]", "", str(value or "").casefold())
+
+    @classmethod
+    def _scope_terms(cls, niche, boundary, brand, language):
+        identities = (cls._identity(niche), cls._identity(brand))
+        seeded = None
+        for identity in identities:
+            seeded = next((value for key, value in cls._NICHE_SEEDS.items() if key in identity), None)
+            if seeded:
+                break
+        if seeded:
+            return (seeded[1] if language == "hi" else seeded[0]).split("|")
+        if boundary:
+            terms = [item.strip() for item in re.split(r"[,;]", boundary) if item.strip()]
+            terms = [item for item in terms if bool(re.search(r"[\u0900-\u097f]", item)) == (language == "hi")]
+            if terms:
+                return terms[:12]
+        return [niche] if niche else []
+
+    @classmethod
+    def _is_niche_relevant(cls, title, niche, boundary, brand, language):
+        text = re.sub(r"[^\w\u0900-\u097f]+", " ", str(title or "").casefold())
+        stop = {"about", "after", "before", "from", "into", "what", "when", "where", "which", "your", "with", "basic", "guide", "tips", "things", "ways"}
+        for phrase in cls._scope_terms(niche, boundary, brand, language):
+            value = re.sub(r"[^\w\u0900-\u097f]+", " ", phrase.casefold()).strip()
+            if value and value in text:
+                return True
+            words = [word for word in value.split() if len(word) > 2 and word not in stop]
+            if any(re.search(rf"(?<!\w){re.escape(word)}\w*", text) for word in words):
+                return True
+        return False
 
     @staticmethod
     def _unique_titles(items) -> list[str]:
@@ -50,51 +102,63 @@ class TrendService:
         cached = cls._cache.get(cache_key)
         if cached and monotonic() < cached[0]:
             return cached[1]
-        # Boundaries describe relevance; OR-ing every term pulls in unrelated
-        # headlines (e.g. computer memory instead of human psychology).
-        search_query = query
+        search_terms = cls._scope_terms(query, boundary, brand, "en")
+        search_query = "|".join(search_terms[:8]) if search_terms else query
         topics, sources = [], []
-        for language in ("hi", "en"):
-            source_titles = []
+        def fetch_source(provider, query_for_provider, language):
             try:
-                from app.providers.youtube_trends import YoutubeProvider
-
-                source_titles = YoutubeProvider().get_trending(query=search_query, limit=25, language=language)
-                if source_titles and "YouTube" not in sources:
-                    sources.append("YouTube")
-            except Exception as exc:
-                status, reason = youtube_error_summary(exc)
-                logger.warning("YouTube trends unavailable: error=%s status=%s reason=%s; trying other sources",
-                               type(exc).__name__, status, reason)
-
-            # NewsAPI supports English, but does not support Hindi.
-            if language == "en":
-                try:
+                if provider == "YouTube":
+                    from app.providers.youtube_trends import YoutubeProvider
+                    return provider, YoutubeProvider().get_trending(query=query_for_provider, limit=25, language=language)
+                if provider == "News":
                     from app.providers.news_provider import NewsProvider
+                    return provider, NewsProvider().get_trending(query=query_for_provider.replace("|", " OR "), limit=20)
+                from app.providers.rss_provider import RSSProvider
+                return "Google News", RSSProvider().get_trending(query=query_for_provider, language=language, limit=30)
+            except Exception as exc:
+                if provider == "YouTube":
+                    status, reason = youtube_error_summary(exc)
+                    logger.warning("YouTube trends unavailable: error=%s status=%s reason=%s; trying other sources",
+                                   type(exc).__name__, status, reason)
+                else:
+                    logger.warning("%s trends unavailable: error=%s", provider, type(exc).__name__)
+                return provider, []
 
-                    news_titles = NewsProvider().get_trending(query=search_query.replace("|", " OR "), limit=20)
-                    source_titles.extend(news_titles)
-                    if news_titles:
-                        sources.append("News")
-                except Exception as exc:
-                    print(f"News trends unavailable: {type(exc).__name__}")
+        def fetch_language(language):
+            local_query = search_query
+            language_terms = cls._scope_terms(query, boundary, brand, language)
+            if language_terms:
+                local_query = "|".join(language_terms[:8])
+            provider_jobs = [("YouTube", local_query), ("Google News", local_query)]
+            if language == "en":
+                provider_jobs.append(("News", local_query))
+            found, available = [], []
+            with ThreadPoolExecutor(max_workers=len(provider_jobs)) as pool:
+                futures = [pool.submit(fetch_source, provider, source_query, language)
+                           for provider, source_query in provider_jobs]
+                for future in as_completed(futures):
+                    provider, titles = future.result()
+                    if titles:
+                        available.append(provider)
+                        found.extend(titles)
+            return language, found, available
 
-            # Language relevance is only a provider hint; enforce the title script too.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            language_results = [future.result() for future in
+                                (pool.submit(fetch_language, language) for language in ("hi", "en"))]
+        for language, source_titles, available_sources in language_results:
+            sources.extend(source for source in available_sources if source not in sources)
+
             def matches_language(title):
                 return (bool(re.search(r"[\u0900-\u097f]", title)) if language == "hi"
                         else any(c.isalpha() for c in title) and all(c.isascii() for c in title if c.isalpha()))
 
-            live_titles = [title for title in cls._unique_titles(source_titles) if matches_language(title)][:20]
-            from app.providers.rss_provider import RSSProvider
-
-            # Candidate count alone says nothing about creator relevance. Include
-            # niche-specific feeds even when the other sources returned many hits.
-            news_titles = RSSProvider().get_trending(query=search_query, language=language, limit=30)
-            extra_titles = [title for title in cls._unique_titles(news_titles) if matches_language(title)]
-            live_titles = cls._unique_titles(extra_titles + live_titles)[:30]
-            if extra_titles and "Google News" not in sources:
-                sources.append("Google News")
-            topics.extend({"title": title, "category": query, "language": language, "source": "live"}
+            live_titles = [title for title in cls._unique_titles(source_titles)
+                           if matches_language(title)
+                           and cls._is_niche_relevant(title, query, boundary, brand, language)][:30]
+            scope_terms = cls._scope_terms(query, boundary, brand, language)
+            topics.extend({"title": title, "category": query, "language": language, "source": "live",
+                           "scope_terms": scope_terms}
                           for title in live_titles)
 
         if topics:
@@ -102,6 +166,9 @@ class TrendService:
 
             topics = TrendAIRanker.rank(topics, niche=query, boundary=boundary or query, brand=brand,
                                         platform=platform, content_type=content_type, credentials=credentials or {})
+        observed_at = datetime.now(timezone.utc).isoformat()
+        for topic in topics:
+            topic["observed_at"] = observed_at
         result = {
             "trends": topics,
             "niche": query,

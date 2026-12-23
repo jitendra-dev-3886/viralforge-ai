@@ -14,6 +14,7 @@ from app.api.auth import router as auth_router
 from app.api.ai import router as ai_router
 from app.api.ai_settings import router as ai_settings_router
 from app.api.trends import router as trend_router
+from app.api.intelligence import router as intelligence_router
 from app.api.project import router as project_router
 from app.api.brand import router as brand_router
 from app.api.content import router as content_router
@@ -116,6 +117,7 @@ app.include_router(ai_settings_router)
 app.include_router(billing_router)
 
 app.include_router(trend_router)
+app.include_router(intelligence_router)
 
 app.include_router(project_router)
 

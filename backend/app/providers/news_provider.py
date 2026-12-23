@@ -1,16 +1,21 @@
 import os
+import requests
 from datetime import datetime, timedelta, timezone
 
 from newsapi import NewsApiClient
+
+
+class TimeoutSession(requests.Session):
+    def request(self, method, url, **kwargs):
+        kwargs.setdefault("timeout", 6)
+        return super().request(method, url, **kwargs)
 
 
 class NewsProvider:
 
     def __init__(self):
 
-        self.client = NewsApiClient(
-            api_key=os.getenv("NEWS_API_KEY")
-        )
+        self.client = NewsApiClient(api_key=os.getenv("NEWS_API_KEY"), session=TimeoutSession())
 
     def get_trending(self, query: str | None = None, limit: int = 20):
 

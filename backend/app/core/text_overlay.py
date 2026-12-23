@@ -131,6 +131,21 @@ def render_caption(text, output_path, width, height, size_ratio=.047, visual_sty
     image.save(output_path)
 
 
+def render_caption_underline(image_path, source_width, progress, color="#e53935"):
+    """Draw a progressing accent underline below the already-shaped caption."""
+    from PIL import Image
+    progress = max(0.0, min(1.0, float(progress)))
+    with Image.open(image_path) as source:
+        image = source.convert("RGBA")
+    pad = max(3, round(source_width * .014))
+    line_width = max(2, round(source_width * .004))
+    available = max(1, image.width - 2 * pad)
+    end_x = pad + round(available * progress)
+    y = max(1, image.height - pad)
+    ImageDraw.Draw(image).line((pad, y, end_x, y), fill=color, width=line_width)
+    image.save(image_path)
+
+
 def render_design_caption(text, output_path, width, height, style, role, opacity=None):
     """Fit shaped text within the preset's own composition, keeping every word."""
     spec = style[role]
