@@ -10,11 +10,22 @@ from app.schemas.content import (
 )
 
 from app.services.content_service import ContentService
+from app.models.content import Content
+from app.services.compliance_service import assess_content
+from fastapi import HTTPException
 
 router = APIRouter(
     prefix="/api/content",
     tags=["Content"],
 )
+
+
+@router.get("/{content_id:int}/compliance")
+def content_compliance(content_id: int, db: Session = Depends(get_db), user_id: int = Depends(get_current_user_id)):
+    content = db.query(Content).filter_by(id=content_id, user_id=user_id).first()
+    if not content:
+        raise HTTPException(404, "Content not found.")
+    return {"success": True, "report": assess_content(db, content)}
 
 
 # ==========================================================

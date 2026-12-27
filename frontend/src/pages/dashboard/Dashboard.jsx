@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
     ArrowRight,
@@ -14,6 +14,7 @@ import {
 import { AuthContext } from "../../context/AuthContext";
 import { useBrand } from "../../context/BrandContext";
 import { useProject } from "../../context/ProjectContext";
+import { getAllContents } from "../../api/content";
 
 const quickActions = [
     {
@@ -64,6 +65,14 @@ export default function Dashboard() {
     const { user } = useContext(AuthContext);
     const { projects, loading: projectsLoading } = useProject();
     const { brands, loading: brandsLoading } = useBrand();
+    const [compliance, setCompliance] = useState([]);
+    useEffect(() => {
+        let active = true;
+        getAllContents().then((result) => {
+            if (active) setCompliance((result.contents || []).slice(0, 5));
+        }).catch(() => {});
+        return () => { active = false; };
+    }, []);
     const activeProjects = projects.filter((project) => project.status !== "archived");
     const recentProjects = projects.slice(0, 4);
 
@@ -111,6 +120,23 @@ export default function Dashboard() {
                         );
                     })}
                 </div>
+            </section>
+
+            <section className="mt-8 rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="border-b border-slate-100 px-5 py-4">
+                    <h3 className="font-semibold text-slate-900">Originality and compliance</h3>
+                    <p className="mt-1 text-sm text-slate-500">Internal quality signals for your recent content, not a platform monetization decision.</p>
+                </div>
+                {compliance.length ? <div className="divide-y divide-slate-100">{compliance.map((item) => {
+                    const report = item.generation_config?.compliance_report;
+                    const status = report?.status || "NOT CHECKED";
+                    return <div key={item.id} className="px-5 py-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium text-slate-800">{item.title}</span><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">{status}</span></div>
+                        <p className="mt-2 text-sm text-slate-500">Script similarity: {report ? `${Math.round((report.script_similarity || 0) * 100)}%` : "not checked"} · Repeated hooks: {report?.repeated_hooks?.length || 0} · Visual reuse: {report?.visual_reuse?.length || 0} · Missing license: {report?.missing_license?.length || 0} · Reports: {item.generation_config?.compliance_history?.length || 0}</p>
+                        {report?.recommendations?.length > 0 && <p className="mt-1 text-sm text-amber-700">{report.recommendations[0]}</p>}
+                        {report?.reasons?.length > 0 && <p className="mt-1 text-xs text-slate-400">Latest report: {report.reasons.join(" · ")}</p>}
+                    </div>;
+                })}</div> : <p className="px-5 py-6 text-sm text-slate-500">No content has been checked yet. Compliance reports are created when you review content or schedule it.</p>}
             </section>
 
             <section className="mt-8 rounded-2xl border border-slate-200 bg-white shadow-sm">

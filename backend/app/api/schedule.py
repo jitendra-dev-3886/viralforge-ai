@@ -13,6 +13,7 @@ from app.services.publishing_accounts import now
 from app.services.publishing_media import snapshot
 from app.services.publishing_worker import event
 from app.core.scheduling_route import SchedulingRoute
+from app.services.compliance_service import assess_content
 
 router = APIRouter(prefix="/api/schedules", tags=["Schedules"], route_class=SchedulingRoute)
 STATUSES = {"pending", "approved", "scheduled", "published", "cancelled", "failed"}
@@ -46,6 +47,9 @@ def create_schedule(request: ScheduleCreate, db: Session = Depends(get_db), user
         raise HTTPException(404, "Content not found in this project.")
     if content.status != "approved":
         raise HTTPException(400, "Approve the content before scheduling it.")
+    report = assess_content(db, content)
+    if report["status"] == "BLOCKED":
+        raise HTTPException(400, {"message": "Compliance check blocked scheduling.", "report": report})
     if request.scheduled_at.tzinfo is None or request.scheduled_at <= now():
         raise HTTPException(400, "Choose a future date and time with a timezone.")
     values = request.model_dump(exclude={"publishing_account_id", "media_ids", "privacy", "made_for_kids", "request_key"})

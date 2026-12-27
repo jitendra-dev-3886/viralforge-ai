@@ -5,6 +5,8 @@ from sqlalchemy import (
     ForeignKey,
     DateTime,
     BigInteger,
+    Text,
+    JSON,
 )
 
 from sqlalchemy.orm import relationship
@@ -46,6 +48,12 @@ class Media(Base):
         String(50),
         nullable=True,
     )
+
+    source_url = Column(String(1000), nullable=True)
+    asset_id = Column(String(255), nullable=True)
+    license_info = Column(Text, nullable=True)
+    license_status = Column(String(30), nullable=False, default="unknown")
+    usage_history = Column(JSON, nullable=True)
 
     title = Column(
         String(255),

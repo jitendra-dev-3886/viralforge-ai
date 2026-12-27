@@ -91,31 +91,36 @@ class PixabayClient:
         return response.json()
 
     @classmethod
-    def first_image(cls, query: str, orientation: str | None = None, excluded_urls=None):
+    def first_image(cls, query: str, orientation: str | None = None, excluded_urls=None, excluded_asset_ids=None):
         excluded = {url.split("?")[0] for url in (excluded_urls or [])}
+        excluded_ids = {str(value) for value in (excluded_asset_ids or [])}
         for page in (1, 2):
             data = cls.search_images(query=query, per_page=20, page=page, orientation=orientation)
             hits = [item for item in data.get("hits", [])
-                    if not any(str(item.get(key, "")).split("?")[0] in excluded
+                    if str(item.get("id")) not in excluded_ids
+                    and not any(str(item.get(key, "")).split("?")[0] in excluded
                                for key in ("largeImageURL", "webformatURL", "previewURL"))]
             image = best_for_query(hits, lambda item: (item.get("imageWidth"), item.get("imageHeight")),
                                    query=query, media_type="image", orientation=orientation)
             if image:
                 return {
                     "provider": "Pixabay", "title": image.get("tags", query),
+                    "asset_id": image.get("id"), "license_status": "unknown",
                     "file_url": image.get("imageURL") or image.get("largeImageURL"),
                     "width": image.get("imageWidth", 0), "height": image.get("imageHeight", 0),
                     "mime_type": "image/jpeg", "extension": ".jpg", "duration": 0,
                 }
-        return cls.first_image(query, excluded_urls=excluded_urls) if orientation else None
+        return cls.first_image(query, excluded_urls=excluded_urls, excluded_asset_ids=excluded_asset_ids) if orientation else None
 
     @classmethod
-    def first_video(cls, query: str, orientation: str | None = None, excluded_urls=None):
+    def first_video(cls, query: str, orientation: str | None = None, excluded_urls=None, excluded_asset_ids=None):
         excluded = {url.split("?")[0] for url in (excluded_urls or [])}
+        excluded_ids = {str(value) for value in (excluded_asset_ids or [])}
         for page in (1, 2):
             data = cls.search_videos(query=query, per_page=20, page=page)
             hits = [item for item in data.get("hits", [])
-                    if not any(str(file.get("url", "")).split("?")[0] in excluded
+                    if str(item.get("id")) not in excluded_ids
+                    and not any(str(file.get("url", "")).split("?")[0] in excluded
                                for file in item.get("videos", {}).values())]
 
             def video_dimensions(item):
@@ -133,7 +138,7 @@ class PixabayClient:
                                                media_type="video", orientation=orientation)
             if selected_file and selected_file.get("url"):
                 return {
-                    "provider": "Pixabay", "title": query, "file_url": selected_file["url"],
+                    "provider": "Pixabay", "title": query, "asset_id": video.get("id"), "license_status": "unknown", "file_url": selected_file["url"],
                     "width": selected_file.get("width", 0), "height": selected_file.get("height", 0),
                     "mime_type": "video/mp4", "extension": ".mp4",
                     "duration": int(video.get("duration", 0)),
@@ -152,11 +157,12 @@ class PixabayClient:
         save_path: str,
         orientation: str | None = None,
         excluded_urls=None,
+        excluded_asset_ids=None,
     ):
         if media_type.lower() == "image":
-            media = cls.first_image(keyword, orientation=orientation, excluded_urls=excluded_urls)
+            media = cls.first_image(keyword, orientation=orientation, excluded_urls=excluded_urls, excluded_asset_ids=excluded_asset_ids)
         elif media_type.lower() == "video":
-            media = cls.first_video(keyword, orientation=orientation, excluded_urls=excluded_urls)
+            media = cls.first_video(keyword, orientation=orientation, excluded_urls=excluded_urls, excluded_asset_ids=excluded_asset_ids)
         else:
             raise Exception("Unsupported media type.")
 
@@ -166,6 +172,8 @@ class PixabayClient:
         download = cls.download_file(media["file_url"], save_path)
         return {
             "provider": media["provider"],
+            "asset_id": media.get("asset_id"),
+            "license_status": media.get("license_status", "unknown"),
             "title": media["title"],
             "file_url": media["file_url"],
             "file_path": download["file_path"],

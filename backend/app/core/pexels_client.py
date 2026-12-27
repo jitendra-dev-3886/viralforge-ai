@@ -112,17 +112,21 @@ class PexelsClient:
         query: str,
         orientation: str | None = None,
         excluded_urls=None,
+        excluded_asset_ids=None,
     ):
         excluded = {url.split("?")[0] for url in (excluded_urls or [])}
+        excluded_ids = {str(value) for value in (excluded_asset_ids or [])}
         for page in (1, 2):
             data = cls.search_images(query=query, per_page=20, page=page, orientation=orientation)
             photos = [item for item in data.get("photos", [])
-                      if not any(str(url).split("?")[0] in excluded for url in item.get("src", {}).values())]
+                      if str(item.get("id")) not in excluded_ids
+                      and not any(str(url).split("?")[0] in excluded for url in item.get("src", {}).values())]
             photo = best_for_query(photos, lambda item: (item.get("width"), item.get("height")),
                                    query=query, media_type="image", orientation=orientation)
             if photo:
                 return {
                     "provider": "Pexels",
+                    "asset_id": photo.get("id"), "license_status": "unknown",
                     "title": photo.get("alt") or query,
                     "file_url": photo["src"].get("original") or photo["src"]["large2x"],
                     "width": photo.get("width", 0),
@@ -131,7 +135,7 @@ class PexelsClient:
                     "extension": ".jpg",
                     "duration": 0,
                 }
-        return cls.first_image(query, excluded_urls=excluded_urls) if orientation else None
+        return cls.first_image(query, excluded_urls=excluded_urls, excluded_asset_ids=excluded_asset_ids) if orientation else None
 
     # ==========================================================
     # First Video
@@ -143,12 +147,15 @@ class PexelsClient:
         query: str,
         orientation: str | None = None,
         excluded_urls=None,
+        excluded_asset_ids=None,
     ):
         excluded = {url.split("?")[0] for url in (excluded_urls or [])}
+        excluded_ids = {str(value) for value in (excluded_asset_ids or [])}
         for page in (1, 2):
             data = cls.search_videos(query=query, per_page=20, page=page, orientation=orientation)
             videos = [item for item in data.get("videos", [])
-                      if not any(str(file.get("link", "")).split("?")[0] in excluded for file in item.get("video_files", []))]
+                      if str(item.get("id")) not in excluded_ids
+                      and not any(str(file.get("link", "")).split("?")[0] in excluded for file in item.get("video_files", []))]
             video = best_for_query(videos, lambda item: (item.get("width"), item.get("height")),
                                    query=query, media_type="video", orientation=orientation)
             if not video:
@@ -165,6 +172,7 @@ class PexelsClient:
                 continue
             return {
                 "provider": "Pexels",
+                "asset_id": video.get("id"), "license_status": "unknown",
                 "title": query,
                 "file_url": best["link"],
                 "width": best.get("width", 0),
@@ -173,7 +181,7 @@ class PexelsClient:
                 "extension": ".mp4",
                 "duration": int(video.get("duration", 0)),
             }
-        return cls.first_video(query, excluded_urls=excluded_urls) if orientation else None
+        return cls.first_video(query, excluded_urls=excluded_urls, excluded_asset_ids=excluded_asset_ids) if orientation else None
 
     # ==========================================================
     # Download File
@@ -196,15 +204,16 @@ class PexelsClient:
         save_path: str,
         orientation: str | None = None,
         excluded_urls=None,
+        excluded_asset_ids=None,
     ):
 
         if media_type.lower() == "image":
 
-            media = cls.first_image(keyword, orientation=orientation, excluded_urls=excluded_urls)
+            media = cls.first_image(keyword, orientation=orientation, excluded_urls=excluded_urls, excluded_asset_ids=excluded_asset_ids)
 
         elif media_type.lower() == "video":
 
-            media = cls.first_video(keyword, orientation=orientation, excluded_urls=excluded_urls)
+            media = cls.first_video(keyword, orientation=orientation, excluded_urls=excluded_urls, excluded_asset_ids=excluded_asset_ids)
 
         else:
 
@@ -225,6 +234,10 @@ class PexelsClient:
         return {
 
             "provider": media["provider"],
+
+            "asset_id": media.get("asset_id"),
+
+            "license_status": media.get("license_status", "unknown"),
 
             "title": media["title"],
 

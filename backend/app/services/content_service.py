@@ -8,6 +8,7 @@ from app.schemas.content import (
     ContentCreate,
     ContentUpdate,
 )
+from app.services.compliance_service import assess_content
 
 
 class ContentService:
@@ -97,11 +98,13 @@ class ContentService:
         db.commit()
 
         db.refresh(content)
+        report = assess_content(db, content)
 
         return {
             "success": True,
             "message": "Content created successfully.",
             "content": content,
+            "compliance": report,
         }
 
     # =====================================================
@@ -275,11 +278,13 @@ class ContentService:
         db.commit()
 
         db.refresh(content)
+        report = assess_content(db, content)
 
         return {
             "success": True,
             "message": "Content updated successfully.",
             "content": content,
+            "compliance": report,
         }
 
     # =====================================================

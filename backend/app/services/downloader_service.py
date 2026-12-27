@@ -104,7 +104,7 @@ class DownloaderService:
             return (0, 0)
 
     @staticmethod
-    def _find_local_match(db, scene, keyword, media_type, orientation, excluded_urls):
+    def _find_local_match(db, scene, keyword, media_type, orientation, excluded_urls, excluded_asset_ids=None):
         """Reuse a user's stored, scene-matching, high-resolution media file."""
         query = (db.query(Media)
                  .filter(Media.user_id == scene.user_id,
@@ -114,7 +114,9 @@ class DownloaderService:
                  .limit(500))
         candidates = []
         for item in query.all():
-            if item.file_url and item.file_url in excluded_urls:
+            if ((item.file_url and item.file_url in excluded_urls)
+                    or (item.source_url and item.source_url in excluded_urls)
+                    or (item.asset_id and str(item.asset_id) in (excluded_asset_ids or set()))):
                 continue
             path = _storage_path(item.file_path)
             if not path:
@@ -377,6 +379,16 @@ class DownloaderService:
         failed_providers = set()
         match_level = "scene"
         excluded_urls = list((getattr(scene.content, "generation_config", None) or {}).get("excluded_media_urls", []))
+        # Prefer fresh assets across the user's projects and niches when providers expose stable URLs.
+        prior_urls = (db.query(Media.source_url, Media.file_url)
+                      .filter(Media.user_id == scene.user_id, Media.status == "ready")
+                      .order_by(Media.updated_at.desc()).limit(100).all())
+        excluded_urls.extend(url for pair in prior_urls for url in pair if url)
+        excluded_asset_ids = {str(asset_id) for (asset_id,) in (
+            db.query(Media.asset_id).filter(Media.user_id == scene.user_id,
+                                             Media.status == "ready",
+                                             Media.asset_id.isnot(None)).all()
+        )}
         used_in_output = (db.query(Media.file_url).join(Scene, Scene.media_id == Media.id)
                           .filter(Scene.content_id == scene.content_id, Scene.id != scene.id).all())
         excluded_urls.extend(url for (url,) in used_in_output if url)
@@ -403,6 +415,7 @@ class DownloaderService:
                         keyword=query, media_type=media_type, save_path=filepath,
                         orientation=orientation,
                         **({"excluded_urls": excluded_urls} if excluded_urls else {}),
+                        **({"excluded_asset_ids": excluded_asset_ids} if client in (PexelsClient, PixabayClient) and excluded_asset_ids else {}),
                     )
                 except VisualSizeLimitError:
                     provider_results[provider_name] = "found a visual that exceeds the 1 GB file limit"
@@ -439,7 +452,7 @@ class DownloaderService:
                 break
 
             local_record = DownloaderService._find_local_match(
-                db, scene, query, media_type, orientation, excluded_urls,
+                db, scene, query, media_type, orientation, excluded_urls, excluded_asset_ids,
             )
             if local_record and local_record.id not in used_media_ids:
                 media = {
@@ -530,6 +543,11 @@ class DownloaderService:
             # The database provider column is VARCHAR(50); AI model identifiers
             # can be much longer than stock provider names.
             provider=str(media.get("provider") or "Unknown")[:50],
+            source_url=media.get("source_url") or media.get("file_url"),
+            asset_id=str(media.get("asset_id"))[:255] if media.get("asset_id") is not None else None,
+            license_info=media.get("license_info"),
+            license_status=media.get("license_status") or "unknown",
+            usage_history=[{"project_id": scene.project_id, "content_id": scene.content_id, "scene_id": scene.id}],
 
             title=f"Scene {scene.scene_number} [{match_level}]: {media.get('title') or query}"[:255],
 
@@ -560,6 +578,11 @@ class DownloaderService:
         # ======================================================
 
         try:
+
+            if media.get("reuse_media_id"):
+                history = list(media_record.usage_history or [])
+                history.append({"project_id": scene.project_id, "content_id": scene.content_id, "scene_id": scene.id})
+                media_record.usage_history = history[-100:]
 
             if not media.get("reuse_media_id"):
                 db.add(media_record)

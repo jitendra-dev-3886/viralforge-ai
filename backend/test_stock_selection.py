@@ -76,6 +76,18 @@ class StockSelectionTests(unittest.TestCase):
             {"tags": "household bills", "videos": {"large": {"url": "used.mp4", "width": 1000, "height": 1000}}},
         ]}):
             self.assertIsNone(PixabayClient.first_video("household bills", excluded_urls=["used.mp4"]))
+
+    def test_stock_asset_ids_are_excluded_even_when_download_urls_change(self):
+        with patch.object(PexelsClient, "search_images", return_value={"photos": [
+            {"id": 12, "alt": "household bills", "width": 1080, "height": 1350,
+             "src": {"large2x": "same-asset-new-rendition.jpg"}},
+        ]}):
+            self.assertIsNone(PexelsClient.first_image("household bills", excluded_asset_ids={"12"}))
+        with patch.object(PixabayClient, "search_images", return_value={"hits": [
+            {"id": 34, "tags": "household bills", "imageWidth": 1000, "imageHeight": 1000,
+             "largeImageURL": "new-download-url.jpg"},
+        ]}):
+            self.assertIsNone(PixabayClient.first_image("household bills", excluded_asset_ids={34}))
     def test_meditation_matches_action_without_requiring_lighting_metadata(self):
         relevant = {"alt": "Person practicing meditation", "width": 1080, "height": 1350}
         unrelated = {"alt": "Sunlight on a mountain in the morning", "width": 1080, "height": 1350}
