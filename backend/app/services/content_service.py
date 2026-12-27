@@ -1,4 +1,4 @@
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.content import Content
@@ -44,6 +44,33 @@ class ContentService:
                 "media_match_level": next((level for level in ("scene",)
                                            if scene.media and (scene.media.title or "").startswith(f"Scene {scene.scene_number} [{level}]:")), None),
             } for scene in sorted(content.scenes, key=lambda item: item.scene_number)],
+        }
+
+    @staticmethod
+    def _serialize_summary(content: Content, scene_count: int = 0):
+        config = content.generation_config or {}
+        summary_config = {}
+        if "compliance_report" in config:
+            summary_config["compliance_report"] = config["compliance_report"]
+        if "compliance_history" in config:
+            summary_config["compliance_history"] = config["compliance_history"]
+        return {
+            "id": content.id,
+            "content_id": content.id,
+            "user_id": content.user_id,
+            "project_id": content.project_id,
+            "project_title": content.project.title if content.project else "",
+            "title": content.title,
+            "platform": content.platform,
+            "content_type": content.content_type,
+            "language": content.language,
+            "ai_provider": content.ai_provider,
+            "ai_model": content.ai_model,
+            "status": content.status,
+            "scene_count": scene_count,
+            "generation_config": summary_config,
+            "created_at": content.created_at,
+            "updated_at": content.updated_at,
         }
 
     # =====================================================
@@ -122,11 +149,12 @@ class ContentService:
         search: str | None = None,
         limit: int | None = None,
         offset: int = 0,
+        summary: bool = False,
     ):
-        query = db.query(Content).options(
-            selectinload(Content.scenes).selectinload(Scene.media),
-            selectinload(Content.project),
-        ).filter(Content.user_id == user_id)
+        options = [selectinload(Content.project)]
+        if not summary:
+            options.append(selectinload(Content.scenes).selectinload(Scene.media))
+        query = db.query(Content).options(*options).filter(Content.user_id == user_id)
         if project_id is not None:
             query = query.filter(Content.project_id == project_id)
         if platform:
@@ -146,10 +174,21 @@ class ContentService:
             contents = ordered_query.all()
             total = len(contents)
 
+        if summary:
+            content_ids = [item.id for item in contents]
+            scene_counts = dict(
+                db.query(Scene.content_id, func.count(Scene.id))
+                .filter(Scene.content_id.in_(content_ids))
+                .group_by(Scene.content_id)
+                .all()
+            ) if content_ids else {}
+            serialized = [ContentService._serialize_summary(item, scene_counts.get(item.id, 0)) for item in contents]
+        else:
+            serialized = [ContentService._serialize(item) for item in contents]
         return {
             "success": True,
             "total": total,
-            "contents": [ContentService._serialize(content) for content in contents],
+            "contents": serialized,
         }
 
     # =====================================================

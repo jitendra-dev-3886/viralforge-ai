@@ -68,7 +68,7 @@ export default function Dashboard() {
     const [compliance, setCompliance] = useState([]);
     useEffect(() => {
         let active = true;
-        getAllContents({ limit: 5 }).then((result) => {
+        getAllContents({ limit: 5, summary: true }).then((result) => {
             if (active) setCompliance((result.contents || []).slice(0, 5));
         }).catch(() => {});
         return () => { active = false; };

@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { deleteContent, getAllContents } from "../../api/content";
+import { deleteContent, getAllContents, getContent } from "../../api/content";
 import DeleteButton from "../../components/DeleteButton";
 import { useProject } from "../../context/ProjectContext";
 import PreviewPanel from "../ai/PreviewPanel";
@@ -32,6 +32,9 @@ export default function HistoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expandedId, setExpandedId] = useState(null);
+  const [details, setDetails] = useState({});
+  const [detailsLoading, setDetailsLoading] = useState({});
+  const [detailsError, setDetailsError] = useState({});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [filters, setFilters] = useState({
@@ -47,9 +50,36 @@ export default function HistoryPage() {
       ),
       limit: pageSize,
       offset: (page - 1) * pageSize,
+      summary: true,
     }),
     [filters, page, pageSize],
   );
+
+  const toggleExpand = async (id) => {
+    if (expandedId === id) {
+      setExpandedId(null);
+      return;
+    }
+    setExpandedId(id);
+    if (details[id] || detailsLoading[id]) return;
+    setDetailsLoading((prev) => ({ ...prev, [id]: true }));
+    setDetailsError((prev) => ({ ...prev, [id]: "" }));
+    try {
+      const result = await getContent(id);
+      if (result.success === false || !result.content) {
+        setDetailsError((prev) => ({ ...prev, [id]: result.message || "Could not load content details." }));
+      } else {
+        setDetails((prev) => ({ ...prev, [id]: result.content }));
+      }
+    } catch (requestError) {
+      setDetailsError((prev) => ({
+        ...prev,
+        [id]: requestError.response?.data?.detail || "Could not load content details.",
+      }));
+    } finally {
+      setDetailsLoading((prev) => ({ ...prev, [id]: false }));
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -199,6 +229,10 @@ export default function HistoryPage() {
         <div className="space-y-4">
           {visibleContents.map((content) => {
             const expanded = expandedId === content.id;
+            const detail = details[content.id];
+            const detailLoading = detailsLoading[content.id];
+            const detailError = detailsError[content.id];
+            const sceneCount = content.scene_count ?? (content.scenes || []).length;
             return (
               <article
                 key={content.id}
@@ -207,7 +241,7 @@ export default function HistoryPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setExpandedId(expanded ? null : content.id)}
+                    onClick={() => toggleExpand(content.id)}
                     className="flex flex-1 items-center justify-between gap-4 p-5 text-left"
                   >
                     <div>
@@ -226,8 +260,8 @@ export default function HistoryPage() {
                         {content.project_title ||
                           `Project ${content.project_id}`}{" "}
                         · {new Date(content.created_at).toLocaleString()} ·{" "}
-                        {(content.scenes || []).length} scene
-                        {content.scenes?.length === 1 ? "" : "s"}
+                        {sceneCount} scene
+                        {sceneCount === 1 ? "" : "s"}
                       </p>
                     </div>
                     {expanded ? <ChevronUp /> : <ChevronDown />}
@@ -247,6 +281,7 @@ export default function HistoryPage() {
                         setContents((items) =>
                           items.filter((item) => item.id !== content.id),
                         );
+                        setTotal((count) => Math.max(0, count - 1));
                         setExpandedId((id) => (id === content.id ? null : id));
                       }}
                     />
@@ -254,15 +289,27 @@ export default function HistoryPage() {
                 </div>
                 {expanded && (
                   <div className="border-t border-slate-200 bg-slate-50 p-4">
-                    <PreviewPanel
-                      data={{
-                        success: true,
-                        content_id: content.id,
-                        data: content,
-                      }}
-                      username={content.branding?.username}
-                      logo={content.branding?.logo}
-                    />
+                    {detailLoading && (
+                      <div className="flex items-center justify-center gap-2 py-6 text-sm text-slate-500">
+                        <LoaderCircle className="animate-spin" size={18} /> Loading full content…
+                      </div>
+                    )}
+                    {!detailLoading && detailError && (
+                      <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                        {detailError}
+                      </p>
+                    )}
+                    {!detailLoading && !detailError && detail && (
+                      <PreviewPanel
+                        data={{
+                          success: true,
+                          content_id: detail.id,
+                          data: detail,
+                        }}
+                        username={detail.branding?.username}
+                        logo={detail.branding?.logo}
+                      />
+                    )}
                   </div>
                 )}
               </article>
@@ -270,9 +317,9 @@ export default function HistoryPage() {
           })}
         </div>
       )}
-      {!loading && contents.length > pageSize && (
+      {!loading && total > pageSize && (
         <div className="mt-5 flex items-center justify-between text-sm text-slate-500">
-          <span>{contents.length} records</span>
+          <span>{total} records</span>
           <div className="flex items-center gap-2">
             <button
               disabled={page <= 1}
