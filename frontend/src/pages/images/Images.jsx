@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getProjects } from "../../api/project";
+import { useProject } from "../../context/ProjectContext";
 import { deleteMedia, deletePublishedVisualFiles as deletePublishedVisualFilesApi, getProjectMedia } from "../../api/media";
 import { assetUrl } from "../../api/axios";
 import DeleteButton from "../../components/DeleteButton";
@@ -15,7 +15,7 @@ const formatSize = (bytes) => {
 };
 
 export default function ImagesPage() {
-    const [projects, setProjects] = useState([]);
+    const { projects } = useProject();
     const [selectedProjectId, setSelectedProjectId] = useState(null);
     const [mediaItems, setMediaItems] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -69,21 +69,10 @@ export default function ImagesPage() {
     };
 
     useEffect(() => {
-        const loadProjects = async () => {
-            try {
-                const { projects: loadedProjects } = await getProjects();
-                setProjects(loadedProjects || []);
-                if (loadedProjects.length > 0) {
-                    setSelectedProjectId(loadedProjects[0].id);
-                }
-            } catch (err) {
-                console.error(err);
-                setError("Unable to load projects.");
-            }
-        };
-
-        loadProjects();
-    }, []);
+        if (!selectedProjectId && projects.length > 0) {
+            setSelectedProjectId(projects[0].id);
+        }
+    }, [projects, selectedProjectId]);
 
     useEffect(() => {
         let active = true;

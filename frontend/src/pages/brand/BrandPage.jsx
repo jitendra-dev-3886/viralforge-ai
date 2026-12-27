@@ -1,13 +1,8 @@
-import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useBrand } from "../../context/BrandContext";
 import { assetUrl } from "../../api/axios";
 export default function BrandPage() {
-    const { brands, loading, loadBrands, removeBrand } = useBrand();
-
-    useEffect(() => {
-        loadBrands();
-    }, []);
+    const { brands, loading, removeBrand } = useBrand();
 
     const handleDelete = async (id) => {
         if (window.confirm("Are you sure you want to delete this brand?")) {

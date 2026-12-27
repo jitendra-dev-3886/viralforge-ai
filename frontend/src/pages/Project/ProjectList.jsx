@@ -1,13 +1,8 @@
-import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useProject } from "../../context/ProjectContext";
 
 export default function ProjectList() {
-    const { projects, loading, loadProjects, removeProject } = useProject();
-
-    useEffect(() => {
-        loadProjects();
-    }, []);
+    const { projects, loading, removeProject } = useProject();
 
     const handleDelete = async (projectId) => {
         if (window.confirm("Delete this project? This cannot be undone.")) {

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import api, { assetUrl } from "../../api/axios";
 import { apiErrorMessage } from "../../api/errors";
-import { getProjects } from "../../api/project";
 import { getSocialConnections } from "../../api/social";
 import { getProjectMedia } from "../../api/media";
 import { uploadProjectMusic } from "../../api/projectRender";
 import { useNiches } from "../../context/NicheContext";
+import { useProject } from "../../context/ProjectContext";
 import DataTable from "../../components/DataTable";
 
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -91,9 +91,9 @@ function OptionSelect({
 
 export default function AutoMode() {
   const { niches } = useNiches();
+  const { projects } = useProject();
   const [form, setForm] = useState(initial);
   const [editing, setEditing] = useState(null);
-  const [projects, setProjects] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [data, setData] = useState({
     rules: [],
@@ -137,17 +137,11 @@ export default function AutoMode() {
   useEffect(() => {
     let active = true;
     Promise.allSettled([
-      getProjects(),
       getSocialConnections(),
       api.get("/automations/"),
-    ]).then(([projectResult, socialResult, automationResult]) => {
+    ]).then(([socialResult, automationResult]) => {
       if (!active) return;
       const errors = [];
-      if (projectResult.status === "fulfilled") {
-        setProjects(projectResult.value.projects || []);
-      } else {
-        errors.push(apiErrorMessage(projectResult.reason, "Unable to load projects."));
-      }
       if (socialResult.status === "fulfilled") {
         setAccounts(socialResult.value.accounts || []);
       } else {
