@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { lazy, Suspense, useContext } from "react";
 
 import Home from "./pages/home/Home";
 import Login from "./pages/auth/Login";
@@ -6,39 +7,37 @@ import Register from "./pages/auth/Register";
 import ForgotPassword from "./pages/auth/ForgotPassword";
 import OAuthCallback from "./pages/auth/OAuthCallback";
 import SetPassword from "./pages/auth/SetPassword";
-
-import Dashboard from "./pages/dashboard/Dashboard";
-
-import AIStudio from "./pages/ai/AIStudio";
-import Templates from "./pages/ai/Templates";
-import BrandPage from "./pages/brand/BrandPage";
-import CreateBrand from "./pages/brand/CreateBrand";
-import EditBrand from "./pages/brand/EditBrand";
-import ProjectList from "./pages/Project/ProjectList";
-import ProjectCreate from "./pages/Project/ProjectCreate";
-import ProjectEdit from "./pages/Project/ProjectEdit";
-import ProjectDetail from "./pages/Project/ProjectDetail";
-import Generate from "./pages/content/Generate";
-import ImagesPage from "./pages/images/Images";
-import VoicePage from "./pages/voice/Voice";
-import RenderPage from "./pages/render/Render";
-import DownloaderPage from "./pages/downloader/Downloader";
-import ScenesPage from "./pages/scenes/Scenes";
-import SubtitlePage from "./pages/subtitle/Subtitle";
-import ExportPage from "./pages/export/Export";
-import HistoryPage from "./pages/history/HistoryPage";
-import Analytics from "./pages/analytics/Analytics";
-import SettingsPage from "./pages/settings/SettingsPage";
-import Scheduler from "./pages/settings/Scheduler";
 import AppShell from "./layouts/AppShell";
 
 import { BrandProvider } from "./context/BrandContext";
 import { ProjectProvider } from "./context/ProjectContext";
 import { NicheProvider } from "./context/NicheContext";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import ContentEditor from "./pages/content/ContentEditor";
-import { lazy, Suspense, useContext } from "react";
 import { AuthContext } from "./context/AuthContext";
+
+const Dashboard = lazy(() => import("./pages/dashboard/Dashboard"));
+const AIStudio = lazy(() => import("./pages/ai/AIStudio"));
+const Templates = lazy(() => import("./pages/ai/Templates"));
+const BrandPage = lazy(() => import("./pages/brand/BrandPage"));
+const CreateBrand = lazy(() => import("./pages/brand/CreateBrand"));
+const EditBrand = lazy(() => import("./pages/brand/EditBrand"));
+const ProjectList = lazy(() => import("./pages/Project/ProjectList"));
+const ProjectCreate = lazy(() => import("./pages/Project/ProjectCreate"));
+const ProjectEdit = lazy(() => import("./pages/Project/ProjectEdit"));
+const ProjectDetail = lazy(() => import("./pages/Project/ProjectDetail"));
+const Generate = lazy(() => import("./pages/content/Generate"));
+const ImagesPage = lazy(() => import("./pages/images/Images"));
+const VoicePage = lazy(() => import("./pages/voice/Voice"));
+const RenderPage = lazy(() => import("./pages/render/Render"));
+const DownloaderPage = lazy(() => import("./pages/downloader/Downloader"));
+const ScenesPage = lazy(() => import("./pages/scenes/Scenes"));
+const SubtitlePage = lazy(() => import("./pages/subtitle/Subtitle"));
+const ExportPage = lazy(() => import("./pages/export/Export"));
+const HistoryPage = lazy(() => import("./pages/history/HistoryPage"));
+const Analytics = lazy(() => import("./pages/analytics/Analytics"));
+const SettingsPage = lazy(() => import("./pages/settings/SettingsPage"));
+const Scheduler = lazy(() => import("./pages/settings/Scheduler"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const ContentEditor = lazy(() => import("./pages/content/ContentEditor"));
 const BillingPage = lazy(() => import("./pages/settings/BillingPage"));
 const CreationWorkspace = lazy(() => import("./pages/workspace/CreationWorkspace"));
 const AutoMode = lazy(() => import("./pages/settings/AutoMode"));
@@ -58,6 +57,7 @@ function App() {
 
                 <BrowserRouter>
 
+                    <Suspense fallback={<p role="status" className="p-6 text-slate-500">Loading...</p>}>
                     <Routes>
 
                     <Route
@@ -207,6 +207,7 @@ function App() {
                     </Route>
 
                 </Routes>
+                    </Suspense>
 
             </BrowserRouter>
 

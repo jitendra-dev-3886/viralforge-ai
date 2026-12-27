@@ -28,6 +28,7 @@ const PLATFORMS = ["Instagram", "Facebook", "YouTube"];
 export default function HistoryPage() {
   const { projects } = useProject();
   const [contents, setContents] = useState([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expandedId, setExpandedId] = useState(null);
@@ -40,11 +41,14 @@ export default function HistoryPage() {
     content_type: "",
   });
   const query = useMemo(
-    () =>
-      Object.fromEntries(
+    () => ({
+      ...Object.fromEntries(
         Object.entries(filters).filter(([, value]) => String(value).trim()),
       ),
-    [filters],
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    }),
+    [filters, page, pageSize],
   );
 
   useEffect(() => {
@@ -55,7 +59,11 @@ export default function HistoryPage() {
           setLoading(true);
           setError("");
           const response = await getAllContents(query);
-          if (active) setContents(response.contents || []);
+          if (active) {
+            const list = response.contents || [];
+            setContents(list);
+            setTotal(typeof response.total === "number" ? response.total : list.length);
+          }
         } catch (requestError) {
           if (active)
             setError(
@@ -81,11 +89,8 @@ export default function HistoryPage() {
       [event.target.name]: event.target.value,
     }));
   };
-  const pageCount = Math.max(1, Math.ceil(contents.length / pageSize));
-  const visibleContents = contents.slice(
-    (Math.min(page, pageCount) - 1) * pageSize,
-    Math.min(page, pageCount) * pageSize,
-  );
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const visibleContents = contents;
 
   return (
     <div className="p-1 sm:p-4 lg:p-8">

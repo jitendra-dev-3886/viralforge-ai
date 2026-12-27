@@ -119,7 +119,7 @@ class DownloaderService:
                     or (item.asset_id and str(item.asset_id) in (excluded_asset_ids or set()))):
                 continue
             path = _storage_path(item.file_path)
-            if not path:
+            if not path or not path.is_file():
                 continue
             width, height = item.width, item.height
             if not width or not height:

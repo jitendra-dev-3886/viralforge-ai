@@ -136,22 +136,35 @@ export default function AutoMode() {
   }, [form.project_id]);
   useEffect(() => {
     let active = true;
-    Promise.all([
+    Promise.allSettled([
       getProjects(),
       getSocialConnections(),
       api.get("/automations/"),
-    ])
-      .then(([projectData, socialData, automationData]) => {
-        if (!active) return;
-        setProjects(projectData.projects || []);
-        setAccounts(socialData.accounts || []);
-        setData(automationData.data);
+    ]).then(([projectResult, socialResult, automationResult]) => {
+      if (!active) return;
+      const errors = [];
+      if (projectResult.status === "fulfilled") {
+        setProjects(projectResult.value.projects || []);
+      } else {
+        errors.push(apiErrorMessage(projectResult.reason, "Unable to load projects."));
+      }
+      if (socialResult.status === "fulfilled") {
+        setAccounts(socialResult.value.accounts || []);
+      } else {
+        errors.push(apiErrorMessage(socialResult.reason, "Unable to load social connections."));
+      }
+      if (automationResult.status === "fulfilled") {
+        setData(automationResult.value.data);
         setLoaded(true);
-      })
-      .catch((err) => {
-        if (active) setError(apiErrorMessage(err, "Unable to load Auto Mode."));
-      });
+      } else {
+        errors.push(apiErrorMessage(automationResult.reason, "Unable to load Auto Mode."));
+      }
+      if (errors.length) {
+        setError(errors.join(" "));
+      }
+    });
     const timer = setInterval(() => {
+      if (document.hidden) return;
       api
         .get("/automations/")
         .then((response) => {

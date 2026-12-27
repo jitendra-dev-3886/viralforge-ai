@@ -244,6 +244,53 @@ class StockSelectionTests(unittest.TestCase):
             self.assertIsNone(scene.media_id)
             render.assert_not_called()
 
+    def test_find_local_match_skips_missing_local_files(self):
+        scene = SimpleNamespace(user_id=1)
+        missing_item = SimpleNamespace(
+            id=10,
+            file_url="",
+            source_url="",
+            asset_id=None,
+            file_path="storage/projects/1/images/missing.jpg",
+            title="solar panel installation",
+            file_name="missing.jpg",
+            width=1080,
+            height=1920,
+        )
+        db = MagicMock()
+        db.query.return_value.filter.return_value.order_by.return_value.limit.return_value.all.return_value = [missing_item]
+        with tempfile.TemporaryDirectory() as folder:
+            missing_path = Path(folder) / "missing.jpg"
+            with patch("app.services.downloader_service._storage_path", return_value=missing_path):
+                result = DownloaderService._find_local_match(
+                    db, scene, "solar panel installation", "image", "portrait", excluded_urls=[]
+                )
+        self.assertIsNone(result)
+
+    def test_find_local_match_reuses_valid_local_media(self):
+        scene = SimpleNamespace(user_id=1)
+        valid_item = SimpleNamespace(
+            id=11,
+            file_url="",
+            source_url="",
+            asset_id=None,
+            file_path="storage/projects/1/images/valid.jpg",
+            title="solar panel installation",
+            file_name="valid.jpg",
+            width=1080,
+            height=1920,
+        )
+        db = MagicMock()
+        db.query.return_value.filter.return_value.order_by.return_value.limit.return_value.all.return_value = [valid_item]
+        with tempfile.TemporaryDirectory() as folder:
+            valid_path = Path(folder) / "valid.jpg"
+            valid_path.write_bytes(b"fake-image-bytes")
+            with patch("app.services.downloader_service._storage_path", return_value=valid_path):
+                result = DownloaderService._find_local_match(
+                    db, scene, "solar panel installation", "image", "portrait", excluded_urls=[]
+                )
+        self.assertIs(result, valid_item)
+
 
 if __name__ == "__main__":
     unittest.main()

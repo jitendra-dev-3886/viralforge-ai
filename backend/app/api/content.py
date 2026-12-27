@@ -58,6 +58,8 @@ def get_all_contents(
     content_type: str | None = Query(default=None),
     status: str | None = Query(default=None),
     search: str | None = Query(default=None),
+    limit: int | None = Query(default=None, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
 ):
     return ContentService.get_all(
         db=db,
@@ -67,6 +69,8 @@ def get_all_contents(
         content_type=content_type,
         status=status,
         search=search,
+        limit=limit,
+        offset=offset,
     )
 
 

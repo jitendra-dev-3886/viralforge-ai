@@ -1,9 +1,11 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { AuthContext } from "./AuthContext";
 import { getBrands, createBrand, updateBrand, deleteBrand } from "../api/brand";
 
 const BrandContext = createContext();
 
 export function BrandProvider({ children }) {
+    const { isAuthenticated } = useContext(AuthContext);
     const [brands, setBrands] = useState([]);
     const [loading, setLoading] = useState(false);
     const [selectedBrand, setSelectedBrand] = useState(null);
@@ -38,10 +40,14 @@ export function BrandProvider({ children }) {
         return response;
     };
 
-    // Load brands on initial mount
+    // Load brands only when authenticated
     useEffect(() => {
+        if (!isAuthenticated) {
+            setBrands([]);
+            return;
+        }
         loadBrands();
-    }, []);
+    }, [isAuthenticated]);
 
     return (
         <BrandContext.Provider

@@ -1,4 +1,5 @@
-﻿import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { AuthContext } from "./AuthContext";
 import {
     createProject,
     getProjects,
@@ -10,6 +11,7 @@ import {
 const ProjectContext = createContext();
 
 export function ProjectProvider({ children }) {
+    const { isAuthenticated } = useContext(AuthContext);
     const [projects, setProjects] = useState([]);
     const [selectedProject, setSelectedProject] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -50,8 +52,12 @@ export function ProjectProvider({ children }) {
     };
 
     useEffect(() => {
+        if (!isAuthenticated) {
+            setProjects([]);
+            return;
+        }
         loadProjects();
-    }, []);
+    }, [isAuthenticated]);
 
     const value = {
         projects,

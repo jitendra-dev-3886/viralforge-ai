@@ -120,6 +120,8 @@ class ContentService:
         content_type: str | None = None,
         status: str | None = None,
         search: str | None = None,
+        limit: int | None = None,
+        offset: int = 0,
     ):
         query = db.query(Content).options(
             selectinload(Content.scenes).selectinload(Scene.media),
@@ -136,11 +138,17 @@ class ContentService:
         if search:
             term = f"%{search.strip()}%"
             query = query.filter(or_(Content.title.ilike(term), Content.caption.ilike(term)))
-        contents = query.order_by(Content.created_at.desc()).all()
+        ordered_query = query.order_by(Content.created_at.desc())
+        if limit is not None:
+            total = query.count()
+            contents = ordered_query.offset(offset).limit(limit).all()
+        else:
+            contents = ordered_query.all()
+            total = len(contents)
 
         return {
             "success": True,
-            "total": len(contents),
+            "total": total,
             "contents": [ContentService._serialize(content) for content in contents],
         }
 

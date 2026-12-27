@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.core.security import get_current_user_id
@@ -29,6 +29,11 @@ def project_analytics(
         media_query = media_query.filter(Media.project_id == project_id)
     by_platform = content_query.with_entities(Content.platform, func.count(Content.id)).group_by(Content.platform).all()
     by_type = content_query.with_entities(Content.content_type, func.count(Content.id)).group_by(Content.content_type).all()
+    media_total, ready_media, final_renders = media_query.with_entities(
+        func.count(Media.id),
+        func.count(case((Media.status == "ready", 1))),
+        func.count(case((Media.media_type == "final", 1))),
+    ).one()
     return {
         "success": True,
         "project_id": project_id,
@@ -36,9 +41,9 @@ def project_analytics(
             "projects": project_query.count(),
             "contents": content_query.count(),
             "scenes": scene_query.count(),
-            "media": media_query.count(),
-            "ready_media": media_query.filter(Media.status == "ready").count(),
-            "final_renders": media_query.filter(Media.media_type == "final").count(),
+            "media": media_total,
+            "ready_media": ready_media,
+            "final_renders": final_renders,
         },
         "by_platform": [{"name": name, "count": count} for name, count in by_platform],
         "by_content_type": [{"name": name, "count": count} for name, count in by_type],

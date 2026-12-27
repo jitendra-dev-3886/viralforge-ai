@@ -16,15 +16,21 @@ export default function Scheduler() {
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [events, setEvents] = useState({});
+    const refreshSchedules = useCallback(async () => {
+        const schedules = await getSchedules();
+        setItems(schedules.schedules || []);
+    }, []);
     const load = useCallback(async () => {
-        const [schedules, content] = await Promise.all([getSchedules(), getAllContents()]);
+        const [schedules, content] = await Promise.all([getSchedules(), getAllContents({ limit: 50 })]);
         setItems(schedules.schedules || []); setContents(content.contents || []);
     }, []);
     useEffect(() => {
         load().catch(err => setError(apiErrorMessage(err, "Unable to load scheduler.")));
-        const timer = setInterval(() => getSchedules().then(result => setItems(result.schedules || [])).catch(() => {}), 15000);
+        const timer = setInterval(() => {
+            if (!document.hidden) refreshSchedules().catch(() => {});
+        }, 15000);
         return () => clearInterval(timer);
-    }, [load]);
+    }, [load, refreshSchedules]);
     const action = async task => {
         setBusy(true); setError("");
         try { await task(); } catch (err) { setError(apiErrorMessage(err, "Unable to update schedule.")); }
@@ -52,7 +58,7 @@ export default function Scheduler() {
                     setNotice("Content approved. Choose your media and posting time below.");
                 })} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm text-white disabled:opacity-40">Approve content</button>
             </div>}
-            {selected && (mode === "automatic" ? <AutoPostForm key={selected.id} content={selected} disabled={busy} onScheduled={async () => { setNotice("Upload scheduled. Its visibility, status and posting record are shown below."); await load(); }} /> : <form onSubmit={event => { event.preventDefault(); action(async () => { await createSchedule({ project_id: selected.project_id, content_id: selected.id, platform: selected.platform, scheduled_at: new Date(when).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }); setWhen(""); setNotice("Manual reminder saved. It will not publish automatically."); await load(); }); }} className="flex flex-wrap gap-3"><input aria-label="Manual reminder time" type="datetime-local" required value={when} onChange={event => setWhen(event.target.value)} className="rounded-xl border p-3" /><button disabled={busy || selected.status !== "approved"} className="rounded-xl bg-slate-900 px-4 py-3 text-sm text-white">Save manual reminder</button></form>)}
+            {selected && (mode === "automatic" ? <AutoPostForm key={selected.id} content={selected} disabled={busy} onScheduled={async () => { setNotice("Upload scheduled. Its visibility, status and posting record are shown below."); await refreshSchedules(); }} /> : <form onSubmit={event => { event.preventDefault(); action(async () => { await createSchedule({ project_id: selected.project_id, content_id: selected.id, platform: selected.platform, scheduled_at: new Date(when).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }); setWhen(""); setNotice("Manual reminder saved. It will not publish automatically."); await refreshSchedules(); }); }} className="flex flex-wrap gap-3"><input aria-label="Manual reminder time" type="datetime-local" required value={when} onChange={event => setWhen(event.target.value)} className="rounded-xl border p-3" /><button disabled={busy || selected.status !== "approved"} className="rounded-xl bg-slate-900 px-4 py-3 text-sm text-white">Save manual reminder</button></form>)}
         </section>
         <h2 className="text-xl font-semibold">Posting records</h2>
         {!items.length && <p className="rounded-2xl border border-dashed p-8 text-center text-slate-500">No scheduled posts yet.</p>}
@@ -60,8 +66,8 @@ export default function Scheduler() {
             <div className="flex flex-wrap items-start justify-between gap-3"><div><strong>{item.title || `Content #${item.content_id}`}</strong><p className="mt-1 text-sm capitalize text-slate-500">{item.platform} ? {item.account_name || "Manual reminder"} ? {item.status.replaceAll("_", " ")}</p><p className="mt-1 text-xs text-slate-500">{new Date(item.scheduled_at).toLocaleString()} ? {item.automatic ? "Automatic" : "Manual"}{item.automatic && item.platform === "youtube" ? ` ? ${item.privacy}` : ""}</p></div>
             <div className="flex flex-wrap gap-2">{item.post_url && <a href={item.post_url} target="_blank" rel="noreferrer" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">View post</a>}
                 {item.automatic && <button disabled={busy} onClick={() => action(async () => { const result = await getPostingEvents(item.id); setEvents(current => ({ ...current, [item.id]: result.events })); })} className="rounded-lg border px-3 py-2 text-sm">Posting history</button>}
-                {item.status === "scheduled" && <button disabled={busy} onClick={() => action(async () => { await updateSchedule(item.id, { status: "cancelled" }); await load(); })} className="rounded-lg border px-3 py-2 text-sm">Cancel</button>}
-                {!item.automatic && <>{!["published", "cancelled"].includes(item.status) && <button disabled={busy} onClick={() => action(async () => { await updateSchedule(item.id, { status: "published" }); await load(); })} className="rounded-lg bg-emerald-100 px-3 py-2 text-sm text-emerald-700">Mark published</button>}<button disabled={busy} onClick={() => action(async () => { await deleteSchedule(item.id); await load(); })} className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">Delete reminder</button></>}
+                {item.status === "scheduled" && <button disabled={busy} onClick={() => action(async () => { await updateSchedule(item.id, { status: "cancelled" }); await refreshSchedules(); })} className="rounded-lg border px-3 py-2 text-sm">Cancel</button>}
+                {!item.automatic && <>{!["published", "cancelled"].includes(item.status) && <button disabled={busy} onClick={() => action(async () => { await updateSchedule(item.id, { status: "published" }); await refreshSchedules(); })} className="rounded-lg bg-emerald-100 px-3 py-2 text-sm text-emerald-700">Mark published</button>}<button disabled={busy} onClick={() => action(async () => { await deleteSchedule(item.id); await refreshSchedules(); })} className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">Delete reminder</button></>}
             </div></div>
             {item.error_message && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{item.error_message}</p>}
             {item.remote_post_id && <p className="text-xs text-slate-500">Platform post ID: {item.remote_post_id}</p>}

@@ -2,8 +2,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+import logging
 import os
 import threading
+import time
 from contextlib import asynccontextmanager
 
 from app.database import Base, engine, SessionLocal
@@ -84,6 +86,22 @@ app = FastAPI(
 storage_dir = Path(__file__).resolve().parent.parent / "storage"
 storage_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/storage", StaticFiles(directory=str(storage_dir)), name="storage")
+
+perf_logger = logging.getLogger("viralflow.perf")
+
+
+@app.middleware("http")
+async def api_timing_middleware(request, call_next):
+    if os.getenv("API_TIMING_ENABLED", "true").lower() != "true":
+        return await call_next(request)
+    path = request.url.path
+    if path in ("/", "/health") or path.startswith("/storage"):
+        return await call_next(request)
+    start = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = (time.perf_counter() - start) * 1000
+    perf_logger.info("%s %s %s %.1fms", request.method, path, response.status_code, elapsed_ms)
+    return response
 
 
 # ==========================================================
