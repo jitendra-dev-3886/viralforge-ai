@@ -1,4 +1,4 @@
-import { createContext, useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useMemo, useState } from "react";
 
 export const AuthContext = createContext();
 
@@ -18,7 +18,7 @@ export function AuthProvider({ children }) {
         setLoading(false);
     }, []);
 
-    const login = (userData, accessToken) => {
+    const login = useCallback((userData, accessToken) => {
 
         localStorage.setItem(
             "token",
@@ -32,29 +32,29 @@ export function AuthProvider({ children }) {
 
         setToken(accessToken);
         setUser(userData);
-    };
+    }, []);
 
-    const logout = () => {
+    const logout = useCallback(() => {
 
         localStorage.removeItem("token");
         localStorage.removeItem("user");
 
         setToken(null);
         setUser(null);
-    };
+    }, []);
+
+    const value = useMemo(() => ({
+        user,
+        token,
+        loading,
+        login,
+        logout,
+        isAuthenticated: !!token,
+    }), [user, token, loading, login, logout]);
 
     return (
 
-        <AuthContext.Provider
-            value={{
-                user,
-                token,
-                loading,
-                login,
-                logout,
-                isAuthenticated: !!token,
-            }}
-        >
+        <AuthContext.Provider value={value}>
 
             {children}
 

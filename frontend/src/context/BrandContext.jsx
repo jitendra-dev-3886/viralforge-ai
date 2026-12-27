@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AuthContext } from "./AuthContext";
 import { getBrands, createBrand, updateBrand, deleteBrand } from "../api/brand";
 
@@ -10,7 +10,7 @@ export function BrandProvider({ children }) {
     const [loading, setLoading] = useState(false);
     const [selectedBrand, setSelectedBrand] = useState(null);
 
-    const loadBrands = async () => {
+    const loadBrands = useCallback(async () => {
         try {
             setLoading(true);
             const response = await getBrands();
@@ -20,25 +20,25 @@ export function BrandProvider({ children }) {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
-    const addBrand = async (payload) => {
+    const addBrand = useCallback(async (payload) => {
         const response = await createBrand(payload);
         await loadBrands();
         return response;
-    };
+    }, [loadBrands]);
 
-    const editBrand = async (brandId, payload) => {
+    const editBrand = useCallback(async (brandId, payload) => {
         const response = await updateBrand(brandId, payload);
         await loadBrands();
         return response;
-    };
+    }, [loadBrands]);
 
-    const removeBrand = async (brandId) => {
+    const removeBrand = useCallback(async (brandId) => {
         const response = await deleteBrand(brandId);
         await loadBrands();
         return response;
-    };
+    }, [loadBrands]);
 
     // Load brands only when authenticated
     useEffect(() => {
@@ -47,21 +47,21 @@ export function BrandProvider({ children }) {
             return;
         }
         loadBrands();
-    }, [isAuthenticated]);
+    }, [isAuthenticated, loadBrands]);
+
+    const value = useMemo(() => ({
+        brands,
+        loading,
+        selectedBrand,
+        setSelectedBrand,
+        loadBrands,
+        addBrand,
+        editBrand,
+        removeBrand,
+    }), [brands, loading, selectedBrand, loadBrands, addBrand, editBrand, removeBrand]);
 
     return (
-        <BrandContext.Provider
-            value={{
-                brands,
-                loading,
-                selectedBrand,
-                setSelectedBrand,
-                loadBrands,
-                addBrand,
-                editBrand,
-                removeBrand,
-            }}
-        >
+        <BrandContext.Provider value={value}>
             {children}
         </BrandContext.Provider>
     );

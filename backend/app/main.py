@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 import logging
@@ -107,6 +108,11 @@ async def api_timing_middleware(request, call_next):
 # ==========================================================
 # CORS
 # ==========================================================
+
+app.add_middleware(
+    GZipMiddleware,
+    minimum_size=1000,
+)
 
 app.add_middleware(
     CORSMiddleware,

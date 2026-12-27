@@ -310,11 +310,17 @@ def claim_run(db, rule_id, at, grace_minutes=30):
 
 def check_repetition(content, previous):
     normalize = lambda value: " ".join(re.findall(r"\w+", str(value or "").casefold()))
+    current_fields = {field: normalize(getattr(content, field)) for field in ("title", "caption", "script")}
     for old in previous:
         for field in ("title", "caption", "script"):
-            current, earlier = normalize(getattr(content, field)), normalize(old.get(field))
-            if current and earlier and (current == earlier or (min(len(current), len(earlier)) >= 40 and SequenceMatcher(None, current, earlier).ratio() >= 0.9)):
-                raise ValueError("Content repeats a recent title, caption or script. Kept for review without posting.")
+            current, earlier = current_fields[field], normalize(old.get(field))
+            if current and earlier:
+                if current == earlier:
+                    raise ValueError("Content repeats a recent title, caption or script. Kept for review without posting.")
+                if min(len(current), len(earlier)) >= 40:
+                    matcher = SequenceMatcher(None, current, earlier)
+                    if matcher.quick_ratio() >= 0.9 and matcher.ratio() >= 0.9:
+                        raise ValueError("Content repeats a recent title, caption or script. Kept for review without posting.")
     previous_urls = {scene.get("media_url") for old in previous for scene in old.get("scenes", []) if scene.get("media_url")}
     urls = [scene.media.file_url for scene in content.scenes if scene.media and scene.media.file_url]
     if previous_urls.intersection(urls) or len(urls) != len(set(urls)):
@@ -322,6 +328,8 @@ def check_repetition(content, previous):
 
 
 def generate_and_render(db, rule, run, config):
+    from sqlalchemy.orm import selectinload
+    from app.models.scene import Scene
     from app.services.ai_service import AIService
     from app.services.content_service import ContentService
     from app.services.project_render_service import ProjectRenderService
@@ -329,7 +337,17 @@ def generate_and_render(db, rule, run, config):
     from app.core.render_errors import run_render
 
     topic = select_trend(db, rule.user_id, config)
-    recent = db.query(Content).filter_by(user_id=rule.user_id).order_by(Content.id.desc()).limit(30).all()
+    recent = (
+        db.query(Content)
+        .options(
+            selectinload(Content.project),
+            selectinload(Content.scenes).selectinload(Scene.media),
+        )
+        .filter_by(user_id=rule.user_id)
+        .order_by(Content.id.desc())
+        .limit(30)
+        .all()
+    )
     previous = [ContentService._serialize(content) for content in recent]
     video = config.content_type in {"Reel", "Shorts", "Video"}
     request = GenerateRequest(

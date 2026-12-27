@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AuthContext } from "./AuthContext";
 import {
     createProject,
@@ -16,7 +16,7 @@ export function ProjectProvider({ children }) {
     const [selectedProject, setSelectedProject] = useState(null);
     const [loading, setLoading] = useState(false);
 
-    const loadProjects = async () => {
+    const loadProjects = useCallback(async () => {
         try {
             setLoading(true);
             const response = await getProjects();
@@ -26,30 +26,30 @@ export function ProjectProvider({ children }) {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
-    const addProject = async (payload) => {
+    const addProject = useCallback(async (payload) => {
         const response = await createProject(payload);
         await loadProjects();
         return response;
-    };
+    }, [loadProjects]);
 
-    const editProject = async (projectId, payload) => {
+    const editProject = useCallback(async (projectId, payload) => {
         const response = await updateProjectApi(projectId, payload);
         await loadProjects();
         return response;
-    };
+    }, [loadProjects]);
 
-    const removeProject = async (projectId) => {
+    const removeProject = useCallback(async (projectId) => {
         const response = await deleteProjectApi(projectId);
         await loadProjects();
         return response;
-    };
+    }, [loadProjects]);
 
-    const getProjectById = async (projectId) => {
+    const getProjectById = useCallback(async (projectId) => {
         const response = await getProject(projectId);
         return response.project || response;
-    };
+    }, []);
 
     useEffect(() => {
         if (!isAuthenticated) {
@@ -57,9 +57,9 @@ export function ProjectProvider({ children }) {
             return;
         }
         loadProjects();
-    }, [isAuthenticated]);
+    }, [isAuthenticated, loadProjects]);
 
-    const value = {
+    const value = useMemo(() => ({
         projects,
         loading,
         selectedProject,
@@ -69,7 +69,7 @@ export function ProjectProvider({ children }) {
         editProject,
         removeProject,
         getProjectById,
-    };
+    }), [projects, loading, selectedProject, loadProjects, addProject, editProject, removeProject, getProjectById]);
 
     return (
         <ProjectContext.Provider value={value}>
