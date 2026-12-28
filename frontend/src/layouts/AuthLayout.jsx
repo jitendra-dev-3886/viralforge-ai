@@ -1,39 +1,102 @@
 import { Link } from "react-router-dom";
-import { ArrowUpRight, BarChart3, Check, Clock3, Sparkles, WandSparkles } from "lucide-react";
+import { Check, Moon, Sparkles, Sun, WandSparkles, Film } from "lucide-react";
+import { useTheme } from "../context/ThemeContext";
 import "./auth-layout.css";
 
 const workflow = [
-  { label: "AI campaign brief", icon: WandSparkles, tone: "coral" },
-  { label: "7 social posts", icon: Sparkles, tone: "mint" },
-  { label: "Ready to publish", icon: Check, tone: "blue" },
+  { label: "AI Studio Brief", icon: WandSparkles },
+  { label: "Scenes & Voiceover", icon: Film },
+  { label: "Ready to Publish", icon: Check },
 ];
 
 export default function AuthLayout({ children, mode = "login" }) {
   const isRegister = mode === "register";
+  const { dark, setDark } = useTheme();
+
   return (
-    <main className="auth-page">
-      <section className="auth-story" aria-label="ViralForge AI overview">
-        <div className="auth-story__top">
-          <Link className="auth-brand" to="/" aria-label="ViralForge AI home"><span className="auth-brand__mark"><Sparkles size={20} /></span><span>ViralForge <strong>AI</strong></span></Link>
-          <span className="auth-badge"><span /> AI workspace online</span>
+    <main className={`${dark ? "dark" : ""} relative grid min-h-screen bg-[#080b18] text-[#f8fafc] lg:grid-cols-2`}>
+      {/* Left cinematic brand panel */}
+      <section className="relative hidden flex-col justify-between overflow-hidden border-r border-white/10 bg-gradient-to-br from-[#080b18] via-[#10162a] to-[#1a1438] p-10 lg:flex">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#8057ff]/25 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-0 h-72 w-72 rounded-full bg-[#27d9e8]/15 blur-3xl" />
+
+        <div className="relative flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2.5 text-white" aria-label="ViralFlow home">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#8057ff] to-[#27d9e8] text-white shadow-lg shadow-[#8057ff]/30">
+              <Sparkles size={18} />
+            </span>
+            <span className="text-lg font-bold tracking-tight">
+              Viral<span className="text-[#27d9e8]">Flow</span>
+            </span>
+          </Link>
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-[#27d9e8]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#27d9e8]" /> AI Studio Online
+          </span>
         </div>
-        <div className="auth-story__content">
-          <p className="auth-eyebrow">One workspace. Endless content.</p>
-          <h1>{isRegister ? "Turn one idea into a week of growth." : "Your content engine is ready when you are."}</h1>
-          <p className="auth-story__lead">Plan, create, and publish high-performing content with an AI team that works at your speed.</p>
-          <div className="ai-preview" aria-label="AI campaign workflow preview">
-            <div className="ai-preview__header"><div><span className="ai-preview__label">Today&apos;s campaign</span><strong>Product launch</strong></div><span className="ai-preview__score"><BarChart3 size={14} /> 92% match</span></div>
-            <div className="ai-preview__prompt"><Sparkles size={18} /><span>Create a launch campaign for our new AI productivity tool...</span><ArrowUpRight size={18} /></div>
-            <div className="ai-preview__flow">{workflow.map(({ label, icon: Icon, tone }, index) => <div className="ai-preview__step" key={label}><span className={`ai-preview__icon ai-preview__icon--${tone}`}><Icon size={16} /></span><div><small>0{index + 1}</small><span>{label}</span></div></div>)}</div>
-            <div className="ai-preview__footer"><div className="avatar-stack" aria-hidden="true"><span>MK</span><span>JS</span><span>AL</span></div><span>Built for modern marketing teams</span><span className="time-saved"><Clock3 size={14} /> 6h saved</span></div>
+
+        <div className="relative max-w-lg">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#a78bfa]">
+            One Workspace · Endless Content
+          </p>
+          <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight text-white">
+            {isRegister
+              ? "Turn one idea into a full content pipeline."
+              : "Your AI creative studio is ready when you are."}
+          </h1>
+          <p className="mt-4 text-base leading-7 text-[#9aa7bd]">
+            Plan, script, generate visuals, add natural voiceover, and schedule content across your channels from one studio.
+          </p>
+
+          <div className="mt-8 space-y-3 rounded-2xl border border-white/10 bg-[#151d32]/80 p-5 backdrop-blur">
+            {workflow.map(({ label, icon: Icon }, index) => (
+              <div key={label} className="flex items-center gap-3.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#8057ff]/25 to-[#27d9e8]/20 text-[#27d9e8]">
+                  <Icon size={17} />
+                </span>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748b]">Step 0{index + 1}</p>
+                  <p className="text-sm font-medium text-white">{label}</p>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
-        <p className="auth-story__quote">“ViralForge replaced three disconnected tools and gave us our mornings back.” <strong>— Maya, Growth Lead</strong></p>
+
+        <p className="relative text-xs text-[#64748b]">
+          © {new Date().getFullYear()} ViralFlow · AI-Powered Social Content Creation Studio
+        </p>
       </section>
-      <section className="auth-form-panel">
-        <div className="auth-mobile-brand"><Link className="auth-brand" to="/"><span className="auth-brand__mark"><Sparkles size={18} /></span><span>ViralForge <strong>AI</strong></span></Link></div>
-        <div className="auth-form-wrap">{children}</div>
-        <p className="auth-legal">© 2026 ViralForge AI <span>•</span> <a href="#privacy">Privacy</a> <span>•</span> <a href="#terms">Terms</a></p>
+
+      {/* Right form panel */}
+      <section className={`relative flex flex-col justify-between p-6 sm:p-10 ${dark ? "bg-[#080b18] text-white" : "bg-[#f4f6fb] text-slate-900"}`}>
+        <div className="flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2 lg:invisible" aria-label="ViralFlow home">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#8057ff] to-[#27d9e8] text-white">
+              <Sparkles size={16} />
+            </span>
+            <span className="text-base font-bold">
+              Viral<span className="text-[#8057ff]">Flow</span>
+            </span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setDark(!dark)}
+            aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+            className={`rounded-xl border p-2 transition ${
+              dark
+                ? "border-white/10 bg-[#10162a] text-[#9aa7bd] hover:text-white"
+                : "border-slate-200 bg-white text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            {dark ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+        </div>
+
+        <div className="mx-auto my-8 w-full max-w-md">{children}</div>
+
+        <p className={`text-center text-xs ${dark ? "text-[#64748b]" : "text-slate-400"}`}>
+          © {new Date().getFullYear()} ViralFlow · <a href="#privacy" className="hover:underline">Privacy</a> · <a href="#terms" className="hover:underline">Terms</a>
+        </p>
       </section>
     </main>
   );

@@ -143,49 +143,48 @@ export default function Sidebar({ open = false, onClose = () => {} }) {
         <>
         {open && <button type="button" aria-label="Close navigation" onClick={onClose} className="fixed inset-0 z-30 bg-slate-950/60 lg:hidden" />}
         <aside
-            className={`fixed inset-y-0 left-0 z-40 flex min-h-screen w-[min(18rem,85vw)] flex-col bg-slate-900 text-white shadow-2xl transition-transform duration-300 lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 lg:shadow-none ${
+            className={`fixed inset-y-0 left-0 z-40 flex min-h-screen w-[min(18rem,85vw)] flex-col border-r border-white/10 bg-[#080b18] text-[#f8fafc] shadow-2xl transition-all duration-300 lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 lg:shadow-none ${
                 open ? "translate-x-0" : "-translate-x-full"
             } ${collapsed ? "lg:w-20" : "lg:w-72"}`}
         >
 
-            <div className="flex items-center justify-between px-6 h-20 border-b border-slate-800">
+            <div className="flex h-20 items-center justify-between border-b border-white/10 px-5">
 
                 {!collapsed && (
 
-                    <div>
-
-                        <h2 className="text-xl font-bold">
-
-                            ViralForge AI
-
-                        </h2>
-
-                        <p className="text-xs text-slate-400">
-
-                            AI Content Studio
-
-                        </p>
-
+                    <div className="flex items-center gap-3">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#8057ff] to-[#27d9e8] text-white shadow-lg shadow-[#8057ff]/25">
+                            <Sparkles size={18} />
+                        </span>
+                        <div>
+                            <h2 className="text-lg font-bold tracking-tight text-white">
+                                ViralFlow
+                            </h2>
+                            <p className="text-[11px] font-medium text-[#9aa7bd]">
+                                AI Creative Studio
+                            </p>
+                        </div>
                     </div>
 
                 )}
 
-                <button className="hidden lg:block"
+                <button className="hidden rounded-lg p-1.5 text-[#9aa7bd] transition hover:bg-white/10 hover:text-white lg:block"
                     onClick={() => setCollapsed(!collapsed)}
+                    aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                 >
 
                     {collapsed ? (
-                        <PanelLeftOpen size={20}/>
+                        <PanelLeftOpen size={19}/>
                     ) : (
-                        <PanelLeftClose size={20}/>
+                        <PanelLeftClose size={19}/>
                     )}
 
                 </button>
-                <button type="button" className="rounded-lg p-2 hover:bg-slate-800 lg:hidden" onClick={onClose} aria-label="Close navigation"><X size={20} /></button>
+                <button type="button" className="rounded-lg p-2 text-[#9aa7bd] hover:bg-white/10 hover:text-white lg:hidden" onClick={onClose} aria-label="Close navigation"><X size={20} /></button>
 
             </div>
 
-            <nav className="mt-6 space-y-2 px-3 flex-1">
+            <nav className="mt-4 flex-1 space-y-1 overflow-y-auto px-3 pb-6">
 
                 {menus
                     .filter((menu) => !menu.hidden && (!menu.adminOnly || user?.is_super_admin))
@@ -204,19 +203,19 @@ export default function Sidebar({ open = false, onClose = () => {} }) {
 
                             className={({ isActive }) =>
 
-                                `flex items-center gap-4 rounded-xl px-4 py-3 transition
+                                `flex items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150
 
                                 ${
                                     isActive
-                                        ? "bg-blue-600"
-                                        : "hover:bg-slate-800"
+                                        ? "bg-gradient-to-r from-[#8057ff] to-[#6d42f5] text-white shadow-md shadow-[#8057ff]/25"
+                                        : "text-[#9aa7bd] hover:bg-white/[0.06] hover:text-white"
                                 }`
 
                             }
 
                         >
 
-                            <Icon size={20}/>
+                            <Icon size={19}/>
 
                             {(!collapsed || open) && (
 

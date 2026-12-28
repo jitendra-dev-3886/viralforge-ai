@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { Link } from "react-router-dom";
 import api, { assetUrl } from "../../api/axios";
 import { apiErrorMessage } from "../../api/errors";
@@ -91,7 +92,7 @@ function OptionSelect({
 
 export default function AutoMode() {
   const { niches } = useNiches();
-  const { projects } = useProject();
+  const { projects, loading: projectsLoading } = useProject();
   const [form, setForm] = useState(initial);
   const [editing, setEditing] = useState(null);
   const [accounts, setAccounts] = useState([]);
@@ -106,6 +107,9 @@ export default function AutoMode() {
   const [notice, setNotice] = useState("");
   const [music, setMusic] = useState([]);
   const [musicLoaded, setMusicLoaded] = useState(false);
+  const [openForm, setOpenForm] = useState(true);
+  const [openRules, setOpenRules] = useState(true);
+  const [openRuns, setOpenRuns] = useState(true);
   const lock = useRef(false);
   const refresh = useCallback(async () => {
     const response = await api.get("/automations/");
@@ -287,16 +291,26 @@ export default function AutoMode() {
           Automatic generation is disabled on this server.
         </p>
       )}
-      <form onSubmit={save} className="rounded-2xl bg-white p-5 shadow-sm">
-        <fieldset disabled={busy || !loaded} className="space-y-5">
+      <form onSubmit={save} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <button
+          type="button"
+          onClick={() => setOpenForm((v) => !v)}
+          className="flex w-full items-center justify-between px-5 py-4 text-left transition hover:bg-slate-50"
+          aria-expanded={openForm}
+        >
           <h2 className="text-lg font-semibold">
             {editing ? "Edit schedule" : "New schedule"}
           </h2>
+          {openForm ? <ChevronUp size={18} className="text-slate-500" /> : <ChevronDown size={18} className="text-slate-500" />}
+        </button>
+        {openForm && (
+        <fieldset disabled={busy || !loaded} className="space-y-5 border-t border-slate-200 p-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium">
               Project
               <select
                 required
+                disabled={projectsLoading}
                 className={inputClass}
                 value={form.project_id}
                 onChange={(event) => {
@@ -312,7 +326,9 @@ export default function AutoMode() {
                   }));
                 }}
               >
-                <option value="">Select project</option>
+                <option value="">
+                  {projectsLoading ? "Loading projects..." : "Select project"}
+                </option>
                 {projects.map((project) => (
                   <option key={project.id} value={project.id}>
                     {project.title}
@@ -776,9 +792,23 @@ export default function AutoMode() {
             )}
           </div>
         </fieldset>
+        )}
       </form>
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">Your schedules</h2>
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <button
+          type="button"
+          onClick={() => setOpenRules((v) => !v)}
+          className="flex w-full items-center justify-between px-5 py-4 text-left transition hover:bg-slate-50"
+          aria-expanded={openRules}
+        >
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-semibold">Your schedules</h2>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{data.rules.length}</span>
+          </div>
+          {openRules ? <ChevronUp size={18} className="text-slate-500" /> : <ChevronDown size={18} className="text-slate-500" />}
+        </button>
+        {openRules && (
+        <div className="space-y-3 border-t border-slate-200 p-5">
         <p className="text-sm text-slate-500">
           Pausing stops future generation. Posts already queued remain in{" "}
           <Link className="text-indigo-600 underline" to="/scheduler">
@@ -869,11 +899,22 @@ export default function AutoMode() {
           searchPlaceholder="Search schedules..."
           emptyText="No schedules found."
         />
+        </div>
+        )}
       </section>
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Recent runs</h2>
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex items-center justify-between px-5 py-4">
+          <button
+            type="button"
+            onClick={() => setOpenRuns((v) => !v)}
+            className="flex flex-1 items-center gap-2.5 text-left"
+            aria-expanded={openRuns}
+          >
+            <h2 className="text-xl font-semibold">Recent runs</h2>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{data.runs.length}</span>
+            {openRuns ? <ChevronUp size={18} className="text-slate-500" /> : <ChevronDown size={18} className="text-slate-500" />}
+          </button>
           <button
             type="button"
             disabled={busy}
@@ -884,6 +925,8 @@ export default function AutoMode() {
           </button>
         </div>
 
+        {openRuns && (
+        <div className="border-t border-slate-200 p-5">
         <DataTable
           columns={[
             {
@@ -961,6 +1004,8 @@ export default function AutoMode() {
           searchPlaceholder="Search runs, topics, status..."
           emptyText="No runs found."
         />
+        </div>
+        )}
       </section>
     </div>
   );
