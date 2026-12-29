@@ -1,0 +1,11 @@
+{
+  "name": "ViralFlow",
+  "description": "AI-powered social content creation studio for reels, scripts, voiceovers, carousels, brand kits, and multi-platform scheduling.",
+  "url": "https://viralflow.click",
+  "documentation": "https://viralflow.click/llms.txt",
+  "capabilities": [
+    "content-generation",
+    "video-studio",
+    "social-scheduling"
+  ]
+}

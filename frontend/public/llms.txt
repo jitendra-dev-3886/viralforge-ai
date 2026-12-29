@@ -1,0 +1,17 @@
+# ViralFlow
+
+> AI-powered social content creation and automation studio.
+
+ViralFlow helps creators and teams go from a single idea to scripted scenes, visuals, voiceovers, carousels, and scheduled social media posts across YouTube, Instagram, and Facebook.
+
+## Key Features
+- AI Video & Reel Studio
+- Hook Script & Voiceover Generation
+- Image & Carousel Engine
+- Brand Kit Consistency
+- Multi-Platform Scheduler & Auto Mode
+
+## Links
+- Home: https://viralflow.click/
+- Sign in: https://viralflow.click/login
+- Get started: https://viralflow.click/register

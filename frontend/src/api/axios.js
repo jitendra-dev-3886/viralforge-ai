@@ -1,12 +1,24 @@
 import axios from "axios";
 
-// Vite only exposes environment variables prefixed with VITE_. Supplying a
-// local default keeps the app usable when no frontend/.env file exists.
-export const apiOrigin = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
-export const assetUrl = (value) => value?.startsWith("/") ? `${apiOrigin.replace(/\/$/, "")}${value}` : value;
+const resolveApiOrigin = () => {
+    const envOrigin = import.meta.env.VITE_API_BASE_URL?.trim();
+    if (envOrigin) {
+        return envOrigin.replace(/\/$/, "");
+    }
+    if (typeof window !== "undefined") {
+        const host = window.location.hostname;
+        if (host === "localhost" || host === "127.0.0.1") {
+            return "http://localhost:8000";
+        }
+    }
+    return "https://api.viralflow.click";
+};
+
+export const apiOrigin = resolveApiOrigin();
+export const assetUrl = (value) => value?.startsWith("/") ? `${apiOrigin}${value}` : value;
 
 const api = axios.create({
-    baseURL: `${apiOrigin.replace(/\/$/, "")}/api`,
+    baseURL: `${apiOrigin}/api`,
 
     headers:{
         "Content-Type":"application/json",

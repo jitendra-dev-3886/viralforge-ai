@@ -16,7 +16,11 @@ export function NicheProvider({ children }) {
             setLoading(false);
         }
     }, []);
-    useEffect(() => { loadNiches(); }, [loadNiches]);
+    useEffect(() => {
+        if (localStorage.getItem("token")) {
+            loadNiches().catch(() => {});
+        }
+    }, [loadNiches]);
     const value = useMemo(() => ({ niches, loading, loadNiches }), [niches, loading, loadNiches]);
     return <NicheContext.Provider value={value}>{children}</NicheContext.Provider>;
 }

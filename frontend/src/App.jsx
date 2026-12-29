@@ -5,6 +5,7 @@ import Home from "./pages/home/Home";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import ForgotPassword from "./pages/auth/ForgotPassword";
+import ResetPassword from "./pages/auth/ResetPassword";
 import OAuthCallback from "./pages/auth/OAuthCallback";
 import SetPassword from "./pages/auth/SetPassword";
 import AppShell from "./layouts/AppShell";
@@ -78,6 +79,11 @@ function App() {
                     <Route
                         path="/forgot-password"
                         element={<ForgotPassword />}
+                    />
+
+                    <Route
+                        path="/reset-password"
+                        element={<ResetPassword />}
                     />
 
                     <Route path="/auth/callback" element={<OAuthCallback />} />

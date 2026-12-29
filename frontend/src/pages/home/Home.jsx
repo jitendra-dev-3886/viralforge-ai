@@ -162,7 +162,7 @@ export default function Home() {
   const DemoIcon = activeDemo.icon;
 
   return (
-    <div className="min-h-screen bg-[#080b18] text-[#f8fafc] selection:bg-[#8057ff]/40 selection:text-white">
+    <div className="min-h-screen bg-[#080b18] pb-20 text-[#f8fafc] selection:bg-[#8057ff]/40 selection:text-white md:pb-0">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#8057ff] focus:px-4 focus:py-2 focus:text-white"
@@ -565,7 +565,7 @@ export default function Home() {
             <div className="mt-12 grid gap-5 md:grid-cols-3">
               {liveEmbeds.map((item) => (
                 <div
-                  key={item.platform}
+                  key={item.label}
                   className="overflow-hidden rounded-2xl border border-white/10 bg-[#151d32]/80 p-4"
                 >
                   <div className="mb-3 flex items-center justify-between">
@@ -579,7 +579,7 @@ export default function Home() {
                     <div className="overflow-hidden rounded-xl border border-white/10 bg-black">
                       <iframe
                         src={item.embedUrl}
-                        title={`${item.platform} embed`}
+                        title={item.label}
                         className="aspect-[9/14] min-h-[480px] w-full"
                         loading="lazy"
                         allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
@@ -718,6 +718,50 @@ export default function Home() {
           </div>
         </div>
       </footer>
+
+      {/* Mobile App Bottom Navigation */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#080b18]/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+      >
+        <div className="mx-auto flex h-16 max-w-md items-center justify-around">
+          <a
+            href="#features"
+            className="flex min-w-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-medium text-[#9aa7bd] transition active:text-white"
+          >
+            <Layers size={19} />
+            <span>Features</span>
+          </a>
+          <a
+            href="#workflow"
+            className="flex min-w-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-medium text-[#9aa7bd] transition active:text-white"
+          >
+            <WandSparkles size={19} />
+            <span>Workflow</span>
+          </a>
+          <Link
+            to="/register"
+            aria-label="Start Creating"
+            className="-mt-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#8057ff] to-[#27d9e8] text-white shadow-lg shadow-[#8057ff]/35 transition active:scale-95"
+          >
+            <Sparkles size={21} />
+          </Link>
+          <a
+            href="#showcase"
+            className="flex min-w-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-medium text-[#9aa7bd] transition active:text-white"
+          >
+            <Film size={19} />
+            <span>Showcase</span>
+          </a>
+          <Link
+            to="/login"
+            className="flex min-w-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-medium text-[#9aa7bd] transition active:text-white"
+          >
+            <ArrowRight size={19} />
+            <span>Sign in</span>
+          </Link>
+        </div>
+      </nav>
     </div>
   );
 }
