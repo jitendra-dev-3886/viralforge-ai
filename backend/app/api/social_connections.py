@@ -1,3 +1,4 @@
+import logging
 import os
 import json
 from urllib.parse import urlencode
@@ -10,9 +11,11 @@ from app.database import get_db
 from app.core.security import get_current_user_id
 from app.models.publishing import PublishingAccount, PublishJob
 from app.models.schedule import Schedule
+from app.services.oauth_service import OAuthService
 from app.services.publishing_accounts import PublishingAccounts, ProviderError, cipher
 from app.services.publishing_worker import event
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/social-connections", tags=["Social publishing"])
 
 
@@ -87,20 +90,20 @@ def callback(
 
     except (HTTPException, ProviderError, KeyError, ValueError) as exc:
         db.rollback()
-        print(
-            f"YouTube OAuth callback failed: "
-            f"{type(exc).__name__}: {exc}"
+        logger.warning(
+            "%s OAuth callback failed: %s",
+            provider,
+            type(exc).__name__,
         )
     except Exception as exc:
         db.rollback()
-        print(
-            f"YouTube OAuth callback unexpected error: "
-            f"{type(exc).__name__}: {exc}"
+        logger.warning(
+            "%s OAuth callback unexpected error: %s",
+            provider,
+            type(exc).__name__,
         )
 
-    frontend = os.getenv(
-        "FRONTEND_URL", "http://localhost:5173"
-    ).rstrip("/")
+    frontend = OAuthService.frontend_url()
 
     response = RedirectResponse(
         f"{frontend}/settings?social={result}#social-accounts",

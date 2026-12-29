@@ -20,7 +20,13 @@ class RSSProvider:
         news = []
 
         urls = ["https://news.google.com/rss/search"] if query else self.URLS
-        params = {"q": f"{query} when:7d", "hl": f"{language}-IN", "gl": "IN", "ceid": f"IN:{language}"} if query else None
+        if query:
+            if language == "hi":
+                params = {"q": f"{query} when:7d", "hl": "hi-IN", "gl": "IN", "ceid": "IN:hi"}
+            else:
+                params = {"q": f"{query} when:7d", "hl": f"{language}-US", "gl": "US", "ceid": f"US:{language}"}
+        else:
+            params = None
         for url in urls:
 
             try:

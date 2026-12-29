@@ -32,30 +32,34 @@ class YoutubeProvider:
         limit = max(1, min(limit, 50))
 
         if not query:
-            response = self.youtube.videos().list(
-                part="snippet",
-                chart="mostPopular",
-                regionCode="IN",
-                maxResults=limit,
-            ).execute()
+            params = {
+                "part": "snippet",
+                "chart": "mostPopular",
+                "maxResults": limit,
+            }
+            if language == "hi":
+                params["regionCode"] = "IN"
+            response = self.youtube.videos().list(**params).execute()
         else:
             # A recent niche search produces useful creator topics; the global
             # most-popular endpoint cannot be filtered by niche.
             published_after = (
                 datetime.now(timezone.utc) - timedelta(days=7)
             ).isoformat().replace("+00:00", "Z")
-            response = self.youtube.search().list(
-                part="snippet",
+            params = {
+                "part": "snippet",
                 # YouTube search uses the pipe character for OR; the word OR
                 # is treated as a query term and can produce invalid/poor searches.
-                q=re.sub(r"\s+OR\s+", "|", query, flags=re.IGNORECASE),
-                type="video",
-                order="viewCount",
-                regionCode="IN",
-                relevanceLanguage=language,
-                publishedAfter=published_after,
-                maxResults=limit,
-            ).execute()
+                "q": re.sub(r"\s+OR\s+", "|", query, flags=re.IGNORECASE),
+                "type": "video",
+                "order": "viewCount",
+                "relevanceLanguage": language,
+                "publishedAfter": published_after,
+                "maxResults": limit,
+            }
+            if language == "hi":
+                params["regionCode"] = "IN"
+            response = self.youtube.search().list(**params).execute()
 
         return [
             item.get("snippet", {}).get("title", "").strip()

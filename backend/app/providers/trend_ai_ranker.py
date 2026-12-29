@@ -40,12 +40,39 @@ class TrendAIRanker:
             "invent trend evidence or claim a topic is viral.\n"
             if "intimacyindex" in normalized_identity else ""
         )
+        platform_key = str(platform or "").casefold()
+        if "insta" in platform_key:
+            platform_direction = (
+                "Platform focus (Instagram): Optimize for Reels and carousels. Write a 1-3 second curiosity or "
+                "relatable visual hook, prioritize save-worthy checklists/tips or DM-shareable angles, and use "
+                "concise natural search terms people type in Instagram search."
+            )
+        elif "face" in platform_key or platform_key == "fb":
+            platform_direction = (
+                "Platform focus (Facebook): Optimize for broad-audience Reels and feed posts. Write a clear, "
+                "emotional or practical opening hook, highlight why friends/family would share or comment on it, "
+                "and use plain everyday searchable phrases."
+            )
+        elif "you" in platform_key or platform_key == "yt":
+            platform_direction = (
+                "Platform focus (YouTube): Optimize for Shorts and searchable videos. Shape topics as clear "
+                "how-to, mistake, comparison, or explainer titles with strong opening retention hooks and "
+                "high-intent natural search keywords people actually search on YouTube."
+            )
+        else:
+            platform_direction = (
+                "Platform focus (Instagram, Facebook & YouTube): Write a crisp 1-3 second scroll-stopping hook, "
+                "clear save/share/comment value that can grow the account, and natural high-intent search keywords "
+                "that work across Instagram, Facebook, and YouTube."
+            )
+
         prompt = f"""Select creator-ready topics from the live source titles below.
 Niche: {niche}
 Brand/audience: {brand}
 Niche boundary (scope only, never a list of topics to invent): {boundary}
 Platform: {platform or 'social media'}
 Format: {content_type or 'Reel, Short, carousel or educational post'}
+{platform_direction}
 Return up to five Hindi topics in Devanagari and five English topics, best first per language.
 Prioritize audience relevance, teachable or relatable value, a specific hook and suitability for the format.
 Use live popularity only as a supporting signal, never as a reason to leave the niche.

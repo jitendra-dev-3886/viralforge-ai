@@ -14,9 +14,17 @@ from app.core.admin_access import sync_owner_access
 
 
 class OAuthService:
-    FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
-    BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
     PROVIDERS = {"google", "youtube", "facebook", "instagram"}
+
+    @classmethod
+    def frontend_url(cls):
+        raw = os.getenv("PUBLIC_FRONTEND_URL") or os.getenv("FRONTEND_URL", "https://viralflow.click")
+        return raw.rstrip("/")
+
+    @classmethod
+    def backend_url(cls):
+        raw = os.getenv("PUBLIC_BACKEND_URL") or os.getenv("BACKEND_URL", "https://api.viralflow.click")
+        return raw.rstrip("/")
 
     @classmethod
     def _credentials(cls, provider: str):
@@ -29,7 +37,7 @@ class OAuthService:
 
     @classmethod
     def _redirect_uri(cls, provider: str):
-        return f"{cls.BACKEND_URL}/api/auth/oauth/{provider}/callback"
+        return f"{cls.backend_url()}/api/auth/oauth/{provider}/callback"
 
     @classmethod
     def authorization_url(cls, provider: str):

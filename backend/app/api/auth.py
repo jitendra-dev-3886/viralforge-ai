@@ -11,6 +11,7 @@ from app.schemas.auth import (
     LoginResponse,
     ForgotPasswordRequest,
     SetPasswordRequest,
+    ResetPasswordRequest,
 )
 from app.services.auth_service import AuthService
 from app.services.oauth_service import OAuthService
@@ -77,7 +78,7 @@ def oauth_start(provider: str):
 
 @router.get("/oauth/{provider}/callback")
 def oauth_callback(provider: str, code: str = "", state: str = "", error: str = "", db: Session = Depends(get_db)):
-    frontend = OAuthService.FRONTEND_URL
+    frontend = OAuthService.frontend_url()
     if error:
         return RedirectResponse(f"{frontend}/auth/callback?error={quote(error)}", status_code=302)
     try:
@@ -101,3 +102,8 @@ def current_user(user_id: int = Depends(get_current_user_id), db: Session = Depe
 @router.post("/set-password")
 def set_password(request: SetPasswordRequest, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
     return AuthService.set_password(db, user_id, request.password)
+
+
+@router.post("/reset-password")
+def reset_password(request: ResetPasswordRequest, db: Session = Depends(get_db)):
+    return AuthService.reset_password(db, request.token, request.new_password)

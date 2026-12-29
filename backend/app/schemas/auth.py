@@ -67,3 +67,8 @@ class ForgotPasswordRequest(BaseModel):
 
 class SetPasswordRequest(BaseModel):
     password: str
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
