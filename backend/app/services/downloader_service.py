@@ -4,6 +4,8 @@ import re
 import json
 import shutil
 import subprocess
+import threading
+import time
 from io import BytesIO
 from urllib.parse import quote
 
@@ -20,13 +22,27 @@ from app.core.pexels_client import PexelsClient
 from app.core.pixabay_client import PixabayClient
 from app.core.coverr_client import CoverrClient
 from app.core.openverse_client import OpenverseClient
+from app.core.wikimedia_client import WikimediaClient
 from app.core.media_selection import best_for_query, dimension_score
 from app.services.media_service import _storage_path
 from app.services.cloudflare_image_service import CloudflareImageService
+from app.services.gemini_image_service import GeminiImageService
 from types import SimpleNamespace
 
 
 class DownloaderService:
+
+    _scene_locks_guard = threading.Lock()
+    _scene_locks: dict[int, threading.Lock] = {}
+
+    @classmethod
+    def _get_scene_lock(cls, scene_id: int) -> threading.Lock:
+        with cls._scene_locks_guard:
+            lock = cls._scene_locks.get(scene_id)
+            if lock is None:
+                lock = threading.Lock()
+                cls._scene_locks[scene_id] = lock
+            return lock
 
     @staticmethod
     def _generate_pollinations(keyword, save_path, orientation):
@@ -43,10 +59,16 @@ class DownloaderService:
             "no text, no logo, no watermark."
         )
         url = f"https://image.pollinations.ai/prompt/{quote(prompt, safe='')}"
-        response = requests.get(
-            url, params={"width": width, "height": height, "nologo": "true"},
-            timeout=(10, 60),
-        )
+        response = None
+        for attempt in range(3):
+            response = requests.get(
+                url, params={"width": width, "height": height, "nologo": "true"},
+                timeout=(10, 60),
+            )
+            if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
+                time.sleep(2 * (attempt + 1))
+                continue
+            break
         response.raise_for_status()
         if not response.headers.get("Content-Type", "").lower().startswith("image/"):
             raise ValueError("Pollinations did not return an image.")
@@ -194,11 +216,21 @@ class DownloaderService:
         scene_id: int,
         user_id: int | None = None,
     ):
+        with DownloaderService._get_scene_lock(scene_id):
+            return DownloaderService._download_locked(db=db, scene_id=scene_id, user_id=user_id)
+
+    @staticmethod
+    def _download_locked(
+        db: Session,
+        scene_id: int,
+        user_id: int | None = None,
+    ):
 
         # ======================================================
         # Get Scene
         # ======================================================
 
+        db.expire_all()
         scene = (
 
             db.query(Scene)
@@ -403,6 +435,8 @@ class DownloaderService:
             fourth_clients.append(CoverrClient)
         if media_type == "image" and OpenverseClient.ENABLED:
             fourth_clients.append(OpenverseClient)
+        if media_type == "image" and WikimediaClient.ENABLED:
+            fourth_clients.append(WikimediaClient)
 
         def search_clients(clients, query_level, query):
             nonlocal media, match_level
@@ -479,31 +513,40 @@ class DownloaderService:
                 if media:
                     break
 
-        # Final image fallback creates a new visual from this scene's visual keyword.
-        if not media and media_type == "image":
+        # Final fallback creates a new visual from this scene's visual keyword
+        # (including when stock video search finds no matching clip).
+        if not media:
+            generated_scene = SimpleNamespace(
+                user_id=scene.user_id, project_id=scene.project_id,
+                scene_number=scene.scene_number, content=scene.content,
+                keyword=search_keyword, image_prompt=search_keyword,
+                video_prompt=search_keyword,
+            )
+            gemini_error = ""
             try:
-                generated_scene = SimpleNamespace(
-                    user_id=scene.user_id, project_id=scene.project_id,
-                    scene_number=scene.scene_number, content=scene.content,
-                    keyword=search_keyword, image_prompt=search_keyword,
-                    video_prompt=search_keyword,
-                )
-                media = CloudflareImageService.generate(db, generated_scene, filepath, orientation)
-                provider_results["AI image generation"] = "generated a scene-specific visual"
+                media = GeminiImageService.generate(db, generated_scene, filepath, orientation)
+                provider_results["Gemini AI image"] = "generated a scene-specific visual"
                 match_level = "generated"
-            except Exception as exc:
-                cloudflare_error = str(exc)[:120]
+            except Exception as g_exc:
+                gemini_error = str(g_exc)[:120]
                 try:
-                    media = DownloaderService._generate_pollinations(
-                        search_keyword, filepath, orientation,
-                    )
-                    provider_results["Pollinations AI"] = "generated a scene-specific visual"
+                    media = CloudflareImageService.generate(db, generated_scene, filepath, orientation)
+                    provider_results["AI image generation"] = "generated a scene-specific visual"
                     match_level = "generated"
-                except Exception as fallback_exc:
-                    provider_results["AI image generation"] = (
-                        f"Cloudflare unavailable ({cloudflare_error}); "
-                        f"Pollinations unavailable ({str(fallback_exc)[:120]})"
-                    )
+                except Exception as exc:
+                    cloudflare_error = str(exc)[:120]
+                    try:
+                        media = DownloaderService._generate_pollinations(
+                            search_keyword, filepath, orientation,
+                        )
+                        provider_results["Pollinations AI"] = "generated a scene-specific visual"
+                        match_level = "generated"
+                    except Exception as fallback_exc:
+                        provider_results["AI image generation"] = (
+                            f"Gemini unavailable ({gemini_error}); "
+                            f"Cloudflare unavailable ({cloudflare_error}); "
+                            f"Pollinations unavailable ({str(fallback_exc)[:120]})"
+                        )
 
         # ======================================================
         # Validate Download

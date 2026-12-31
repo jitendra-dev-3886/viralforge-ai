@@ -30,8 +30,8 @@ export default function GeneratedPublishing({ contentId, disabled }) {
     return <section className="mt-6 border-t border-slate-200 pt-5">
         <button type="button" disabled={disabled || Boolean(busy)} aria-expanded={open}
             onClick={() => open ? setOpen(false) : run("Loading publishing options...", async () => { await refresh(); setOpen(true); })}
-            className="rounded-xl bg-emerald-600 px-5 py-3 font-semibold text-white disabled:opacity-50">
-            {open ? "Close scheduling" : "Schedule this post"}
+            className="rounded-xl bg-emerald-600 px-5 py-3 font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50">
+            {open ? "Close scheduling" : "Approve & Schedule"}
         </button>
         <p className="mt-2 text-sm text-slate-500">Export your finished images or video, then approve and schedule this output.</p>
         {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}

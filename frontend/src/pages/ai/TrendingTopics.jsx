@@ -99,8 +99,16 @@ export default function TrendingTopics({ niche, projectId, platform, contentType
                 className="w-full text-left transition hover:text-blue-700">
             <div className="flex items-start justify-between gap-3">
                 <span><span className="mb-1 block text-xs text-slate-500">{topic.language === "hi" ? "हिंदी" : "English"}</span>{icon} {topic.title}</span>
-                    <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
-                        {topic.ai_curated === false ? "Live source" : "Trend-based"}
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                        topic.source === "google_sheets_fallback"
+                            ? "bg-amber-50 text-amber-700"
+                            : "bg-emerald-50 text-emerald-700"
+                    }`}>
+                        {topic.source === "google_sheets_fallback"
+                            ? "Google Sheet"
+                            : topic.ai_curated === false
+                            ? "Live source"
+                            : "Trending"}
                     </span>
             </div>
             </button>

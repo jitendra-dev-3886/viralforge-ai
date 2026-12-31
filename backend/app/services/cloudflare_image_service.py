@@ -1,4 +1,4 @@
-﻿import base64
+import base64
 import os
 import requests
 
@@ -120,16 +120,28 @@ class CloudflareImageService:
             )
 
             try:
-                response = requests.post(
-                    url,
-                    headers={"Authorization": f"Bearer {api_key}"},
-                    files={
-                        "prompt": (None, prompt),
-                        "width": (None, str(width)),
-                        "height": (None, str(height)),
-                    },
-                    timeout=(15, 180),
-                )
+                if "flux-2" in model:
+                    response = requests.post(
+                        url,
+                        headers={"Authorization": f"Bearer {api_key}"},
+                        files={
+                            "prompt": (None, prompt),
+                            "width": (None, str(width)),
+                            "height": (None, str(height)),
+                        },
+                        timeout=(15, 180),
+                    )
+                else:
+                    json_body = {"prompt": prompt}
+                    if "stable-diffusion" in model:
+                        json_body["width"] = width
+                        json_body["height"] = height
+                    response = requests.post(
+                        url,
+                        headers={"Authorization": f"Bearer {api_key}"},
+                        json=json_body,
+                        timeout=(15, 180),
+                    )
                 response.raise_for_status()
 
                 payload = response.json()
@@ -246,7 +258,7 @@ class CloudflareImageService:
                 last_error = str(exc)
                 continue
             except requests.HTTPError as exc:
-                status = exc.response.status_code if exc.response else None
+                status = exc.response.status_code if exc.response is not None else None
                 if status in (401, 403):
                     raise ValueError("Cloudflare image credentials are invalid.")
                 if status == 429:
